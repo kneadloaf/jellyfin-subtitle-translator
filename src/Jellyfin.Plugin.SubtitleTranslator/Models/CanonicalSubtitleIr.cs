@@ -37,6 +37,10 @@ public sealed class CanonicalSubtitleIr
     public int SourceStreamIndex { get; set; }
     public string SourceLanguage { get; set; } = string.Empty;
     public bool SourceWasSdh { get; set; }
+    public string SourcePath { get; set; } = string.Empty;
+    public string SourceFormat { get; set; } = string.Empty;
+    public long SourceLastWriteTicks { get; set; }
+    public long SourceFileLength { get; set; }
     public string EpisodeBrief { get; set; } = string.Empty;
     public string ContentHash { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;

@@ -44,6 +44,12 @@ public sealed class ExportSidecarRequest
     public string ProfileId { get; set; } = string.Empty;
 }
 
+public sealed class ResyncTimingsRequest
+{
+    public Guid ItemId { get; set; }
+    public bool Force { get; set; }
+}
+
 public sealed class SaveGlossaryRequest
 {
     public string DisplayTitle { get; set; } = string.Empty;
@@ -70,6 +76,7 @@ public class SubtitleTranslatorController : ControllerBase
     private readonly TranslationJobQueueService _jobQueue;
     private readonly TranslationPipelineService _pipeline;
     private readonly SubtitleMaterializer _materializer;
+    private readonly SourceTimingResyncService _resyncService;
 
     public SubtitleTranslatorController(
         ILibraryManager libraryManager,
@@ -77,7 +84,8 @@ public class SubtitleTranslatorController : ControllerBase
         ILlmChatClient llmClient,
         TranslationJobQueueService jobQueue,
         TranslationPipelineService pipeline,
-        SubtitleMaterializer materializer)
+        SubtitleMaterializer materializer,
+        SourceTimingResyncService resyncService)
     {
         _libraryManager = libraryManager;
         _store = store;
@@ -85,6 +93,7 @@ public class SubtitleTranslatorController : ControllerBase
         _jobQueue = jobQueue;
         _pipeline = pipeline;
         _materializer = materializer;
+        _resyncService = resyncService;
     }
 
     [HttpGet("status")]
@@ -310,6 +319,12 @@ public class SubtitleTranslatorController : ControllerBase
 
         try
         {
+            var ir = _store.LoadIr(request.ItemId, profile.GetTemplateKey());
+            if (ir is not null)
+            {
+                _resyncService.EnsureUpToDate(ir, config);
+            }
+
             var path = _pipeline.ExportSidecarSrt(request.ItemId, profile, config.EnableDiskCache);
             return Ok(new { exportedPath = path });
         }
@@ -519,6 +534,8 @@ public class SubtitleTranslatorController : ControllerBase
             return NotFound(new { message = "No translated template exists for this item and profile yet." });
         }
 
+        _resyncService.EnsureUpToDate(ir, config);
+
         var materialized = _materializer.MaterializeCues(ir, profile);
         var allRows = materialized.Select((m, idx) =>
         {
@@ -561,6 +578,70 @@ public class SubtitleTranslatorController : ControllerBase
             offset = skip,
             warnings = ir.Warnings,
             cues = rows
+        });
+    }
+
+    [HttpPost("resync-timings")]
+    [Produces(MediaTypeNames.Application.Json)]
+    public IActionResult ResyncTimings([FromBody] ResyncTimingsRequest request)
+    {
+        if (request is null || request.ItemId == Guid.Empty)
+        {
+            return BadRequest(new { message = "A valid itemId is required." });
+        }
+
+        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var item = _libraryManager.GetItemById(request.ItemId);
+        var itemIds = new List<Guid>();
+        if (item is Series or Season)
+        {
+            var children = _libraryManager.GetItemList(new InternalItemsQuery
+            {
+                AncestorIds = [request.ItemId],
+                IncludeItemTypes = [BaseItemKind.Episode],
+                Recursive = true
+            });
+            itemIds.AddRange(children.Select(c => c.Id));
+        }
+        else
+        {
+            itemIds.Add(request.ItemId);
+        }
+
+        var results = new List<object>();
+        var totalUpdatedCues = 0;
+        var resyncedTemplates = 0;
+
+        foreach (var id in itemIds)
+        {
+            foreach (var ir in _store.ListItemIrs(id))
+            {
+                var r = _resyncService.EnsureUpToDate(ir, config, forceParse: request.Force);
+                totalUpdatedCues += r.UpdatedCues;
+                if (r.Applied && r.UpdatedCues > 0)
+                {
+                    resyncedTemplates++;
+                }
+
+                results.Add(new
+                {
+                    itemId = id.ToString("N", CultureInfo.InvariantCulture),
+                    templateKey = ir.TemplateKey,
+                    applied = r.Applied,
+                    updatedCues = r.UpdatedCues,
+                    matchedCues = r.MatchedCues,
+                    totalCues = r.TotalCues,
+                    reason = r.Reason
+                });
+            }
+        }
+
+        return CamelOk(new
+        {
+            checkedTemplates = results.Count,
+            resyncedTemplates,
+            totalUpdatedCues,
+            results
         });
     }
 

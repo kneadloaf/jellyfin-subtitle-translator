@@ -37,6 +37,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         });
 
         serviceCollection.AddSingleton<SubtitleMaterializer>();
+        serviceCollection.AddSingleton<SourceTimingResyncService>();
         serviceCollection.AddSingleton<MetadataEnrichmentService>();
         serviceCollection.AddSingleton<ILlmChatClient, OpenAiCompatibleLlmClient>();
         serviceCollection.AddSingleton<TranslationPipelineService>();
@@ -46,7 +47,13 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<TranslationJobQueueService>());
         serviceCollection.AddHostedService<LibraryAutoTranslateWatcher>();
 
-        serviceCollection.AddSingleton<VirtualSubtitleService>();
+        serviceCollection.AddSingleton<VirtualSubtitleService>(sp => new VirtualSubtitleService(
+            sp.GetRequiredService<PluginDataStore>(),
+            sp.GetRequiredService<SubtitleMaterializer>(),
+            sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryManager>(),
+            sp.GetRequiredService<ILogger<VirtualSubtitleService>>(),
+            configProvider: null,
+            resyncService: sp.GetRequiredService<SourceTimingResyncService>()));
         serviceCollection.AddScoped<TranslatorPlaybackActionFilter>();
 
         serviceCollection.AddSingleton<ISubtitleProvider, LlmSubtitleProvider>();

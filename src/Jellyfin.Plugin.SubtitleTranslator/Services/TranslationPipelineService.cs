@@ -252,6 +252,27 @@ public partial class TranslationPipelineService
             });
         }
 
+        string sourcePath = string.Empty;
+        long sourceLastWriteTicks = 0;
+        long sourceFileLength = 0;
+        if (sourceStream.IsExternal && !string.IsNullOrWhiteSpace(sourceStream.Path))
+        {
+            sourcePath = sourceStream.Path;
+            try
+            {
+                var fi = new FileInfo(sourcePath);
+                if (fi.Exists)
+                {
+                    sourceLastWriteTicks = fi.LastWriteTimeUtc.Ticks;
+                    sourceFileLength = fi.Length;
+                }
+            }
+            catch (IOException)
+            {
+                // Ignore stat failures; auto-resync will retry on demand.
+            }
+        }
+
         var ir = new CanonicalSubtitleIr
         {
             ItemId = itemId,
@@ -263,6 +284,10 @@ public partial class TranslationPipelineService
             SourceStreamIndex = sourceStream.Index,
             SourceLanguage = sourceStream.Language ?? string.Empty,
             SourceWasSdh = SourceTrackSelector.IsSdhTrack(sourceStream),
+            SourcePath = sourcePath,
+            SourceFormat = sourceFormat,
+            SourceLastWriteTicks = sourceLastWriteTicks,
+            SourceFileLength = sourceFileLength,
             EpisodeBrief = episodeBrief,
             CreatedAtUtc = DateTime.UtcNow,
             UpdatedAtUtc = DateTime.UtcNow,

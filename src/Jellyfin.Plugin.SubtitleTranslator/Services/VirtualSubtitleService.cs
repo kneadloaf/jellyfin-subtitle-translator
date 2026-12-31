@@ -36,6 +36,7 @@ public partial class VirtualSubtitleService
     private readonly ILibraryManager _libraryManager;
     private readonly ILogger<VirtualSubtitleService> _logger;
     private readonly Func<PluginConfiguration> _configProvider;
+    private readonly SourceTimingResyncService? _resyncService;
 
     // Tracks the contiguous virtual indices assigned per (itemId, mediaSourceId) and per itemId
     // so incoming PlaybackInfo / GetSubtitle requests resolve unambiguously without colliding with OpenCC.
@@ -47,13 +48,15 @@ public partial class VirtualSubtitleService
         SubtitleMaterializer materializer,
         ILibraryManager libraryManager,
         ILogger<VirtualSubtitleService> logger,
-        Func<PluginConfiguration>? configProvider = null)
+        Func<PluginConfiguration>? configProvider = null,
+        SourceTimingResyncService? resyncService = null)
     {
         _store = store;
         _materializer = materializer;
         _libraryManager = libraryManager;
         _logger = logger;
         _configProvider = configProvider ?? (() => Plugin.Instance?.Configuration ?? new PluginConfiguration());
+        _resyncService = resyncService;
     }
 
     public PluginConfiguration Configuration => _configProvider();
@@ -304,6 +307,8 @@ public partial class VirtualSubtitleService
         {
             return null;
         }
+
+        _resyncService?.EnsureUpToDate(ir, config);
 
         var fmt = NormalizeFormat(requestedFormat);
         var bytes = _materializer.MaterializeBytes(

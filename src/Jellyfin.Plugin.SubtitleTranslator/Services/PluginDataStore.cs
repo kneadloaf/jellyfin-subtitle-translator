@@ -564,7 +564,7 @@ public class PluginDataStore
         sb.Append(ir.ItemId).Append('|').Append(ir.TemplateKey).Append('|').Append(ir.Cues.Count);
         foreach (var cue in ir.Cues)
         {
-            sb.Append('|').Append(cue.Index).Append(':').Append(cue.TokenizedText);
+            sb.Append('|').Append(cue.Index).Append(':').Append(cue.StartMs).Append('-').Append(cue.EndMs).Append(':').Append(cue.TokenizedText);
         }
 
         return HashKey(sb.ToString());

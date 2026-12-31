@@ -485,6 +485,95 @@ public class PipelineAndCoexistenceTests : IDisposable
         Assert.True(okAligned);
     }
 
+    [Fact]
+    public void SourceTimingResyncService_AutoResyncsShiftedExternalSrtAndRejectsUnrelatedReplacement()
+    {
+        var store = new PluginDataStore(_tempDir, Path.Combine(_tempDir, "cache"), NullLogger<PluginDataStore>.Instance);
+        var materializer = new SubtitleMaterializer(store, new PostNormalizerService());
+        var libMock = new Mock<ILibraryManager>();
+        var resync = new SourceTimingResyncService(store, materializer, libMock.Object, NullLogger<SourceTimingResyncService>.Instance);
+
+        var config = new PluginConfiguration { EnableDiskCache = true };
+        var hkProfile = config.TargetProfiles.First(p => p.Id == "zh-hk-written");
+        var itemId = Guid.NewGuid();
+        var mediaSourceId = itemId.ToString("N");
+
+        var srtPath = Path.Combine(_tempDir, "episode.en.srt");
+        File.WriteAllText(srtPath, """
+            1
+            00:00:10,000 --> 00:00:12,000
+            Good morning, Tom.
+
+            2
+            00:00:15,000 --> 00:00:17,500
+            Are you ready for the shift?
+            """);
+        var initialInfo = new FileInfo(srtPath);
+
+        var ir = new CanonicalSubtitleIr
+        {
+            ItemId = itemId,
+            MediaSourceId = mediaSourceId,
+            TemplateKey = hkProfile.GetTemplateKey(),
+            SeriesKey = "drama_resync",
+            SourcePath = srtPath,
+            SourceFormat = "srt",
+            SourceLastWriteTicks = initialInfo.LastWriteTimeUtc.Ticks,
+            SourceFileLength = initialInfo.Length,
+            Cues =
+            [
+                new CanonicalSubtitleCue { Index = 1, StartMs = 10_000, EndMs = 12_000, SourceText = "Good morning, Tom.", TokenizedText = "早安，湯姆。" },
+                new CanonicalSubtitleCue { Index = 2, StartMs = 15_000, EndMs = 17_500, SourceText = "Are you ready for the shift?", TokenizedText = "準備好值班了嗎？" }
+            ]
+        };
+        store.SaveIr(ir);
+
+        var svc = new VirtualSubtitleService(store, materializer, libMock.Object, NullLogger<VirtualSubtitleService>.Instance, () => config, resync);
+        var before = Encoding.UTF8.GetString(svc.TryGetVirtualSubtitle(itemId, 10_000, "srt", 0, null, false, false, mediaSourceId)!.Content);
+        Assert.Contains("00:00:10,000 --> 00:00:12,000", before);
+
+        // Simulate Bazarr subsync shifting all cues forward by +2.5s on disk.
+        File.WriteAllText(srtPath, """
+            1
+            00:00:12,500 --> 00:00:14,500
+            Good morning, Tom.
+
+            2
+            00:00:17,500 --> 00:00:20,000
+            Are you ready for the shift?
+            """);
+        File.SetLastWriteTimeUtc(srtPath, initialInfo.LastWriteTimeUtc.AddSeconds(5));
+
+        // Next virtual subtitle request auto-resyncs timings and invalidates stale disk cache with 0 LLM calls.
+        var after = Encoding.UTF8.GetString(svc.TryGetVirtualSubtitle(itemId, 10_000, "srt", 0, null, false, false, mediaSourceId)!.Content);
+        Assert.Contains("00:00:12,500 --> 00:00:14,500", after);
+        Assert.Contains("00:00:17,500 --> 00:00:20,000", after);
+        Assert.Contains("早安，湯姆。", after);
+
+        // Subsequent check with unchanged file fast-paths as unchanged.
+        var reloaded = store.LoadIr(itemId, hkProfile.GetTemplateKey())!;
+        var unchanged = resync.EnsureUpToDate(reloaded, config);
+        Assert.Equal("unchanged", unchanged.Reason);
+        Assert.Equal(12_500, reloaded.Cues[0].StartMs);
+
+        // Safety guard: replacing the file with a completely unrelated script must NOT corrupt IR timings.
+        File.WriteAllText(srtPath, """
+            1
+            00:05:00,000 --> 00:05:02,000
+            Completely unrelated dialogue from another movie.
+
+            2
+            00:05:10,000 --> 00:05:12,000
+            Nothing matches the original cues here.
+            """);
+        File.SetLastWriteTimeUtc(srtPath, initialInfo.LastWriteTimeUtc.AddSeconds(10));
+
+        var rejected = resync.EnsureUpToDate(reloaded, config);
+        Assert.False(rejected.Applied);
+        Assert.Equal("match-below-threshold", rejected.Reason);
+        Assert.Equal(12_500, reloaded.Cues[0].StartMs);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDir))
