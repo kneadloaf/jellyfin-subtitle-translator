@@ -1,5 +1,7 @@
 # Context-Aware Subtitle Translator for Jellyfin
 
+English | [繁體中文](README.zh-Hant.md)
+
 A self-contained **Jellyfin 12.1.x (`.NET 10`)** server plugin for drama-grade, dialect- and language-agnostic LLM subtitle translation. It translates with episode-level story context, SDH/CC speaker and emotion cues, and per-series glossaries, then delivers translated subtitles as **native virtual tracks** across every Jellyfin client (Web, iOS, Swiftfin, Android TV) without modifying your media folders.
 
 ## Features
@@ -10,6 +12,7 @@ A self-contained **Jellyfin 12.1.x (`.NET 10`)** server plugin for drama-grade, 
 - **Canonical tokenized templates & instant re-materialization:**
   - Stores translations with typed entity placeholders (`{{char:...}}`, `{{place:...}}`, `{{org:...}}`, `{{term:...}}`) under Jellyfin's plugin data directory.
   - Editing any glossary entry or regional term immediately updates all matching virtual tracks in milliseconds with zero LLM calls, and enables zero-cost bilingual (Target + Source) tracks.
+  - Automatically re-syncs cue timestamps at zero LLM cost whenever an external source `.srt` is updated on disk (for example, after Bazarr `subsync`, `ffsubsync`, or `alass`).
 - **Dialect- and language-agnostic profiles:**
   - Built-in dialect & regional preset catalog covering Hong Kong Written Traditional (`zh-HK`), Taiwan Written Traditional (`zh-TW`), Malaysian/Singaporean Chinese (`zh-MY`), Mainland Simplified (`zh-CN`), Hong Kong Spoken Cantonese (`yue-HK`), Colloquial Taiwanese (`zh-TW`), English (`en-US`, `en-GB`), Spanish (`es-ES`, `es-MX`, Rioplatense *voseo* `es-AR`), Portuguese (`pt-BR`, `pt-PT`), French (`fr-FR`, Québécois `fr-CA`), German (`de-DE`, `de-AT`), Japanese (`ja-JP`), and Korean (`ko-KR`).
   - Optional chained OpenCC script normalization (`opencc:s2t+t2hk`, `opencc:s2t+t2twp`, `opencc:t2s`) and a global Regional Term Table.
