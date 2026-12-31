@@ -170,23 +170,23 @@ public class PipelineAndCoexistenceTests : IDisposable
     {
         var context = new MediaStoryContext
         {
-            ShowTitle = "The Pitt",
-            OriginalTitle = "The Pitt",
-            SeriesOverview = "Emergency room doctors in Pittsburgh including Dr. Michael Robinavitch.",
-            CastRoles = [("Dr. Michael Robinavitch", "Noah Wyle")]
+            ShowTitle = "Harbor Ward",
+            OriginalTitle = "Harbor Ward",
+            SeriesOverview = "Emergency room doctors at Harbor Ward including Dr. Martin Hayes.",
+            CastRoles = [("Dr. Martin Hayes", "Jordan Ellis")]
         };
 
         // Completely unrelated show metadata should be rejected.
         Assert.False(MetadataEnrichmentService.PassesCrossCheckGuard(
             context,
-            "Completely Different Anime",
-            ["Naruto Uzumaki", "Sasuke Uchiha", "Sakura Haruno"]));
+            "Skyblade Chronicles",
+            ["Kenji Sato", "Ren Takahashi", "Hana Mori"]));
 
         // Matching character/actor passes even if title is localized in CJK.
         Assert.True(MetadataEnrichmentService.PassesCrossCheckGuard(
             context,
-            "匹茲堡醫魂",
-            ["Noah Wyle", "Dr. Michael Robinavitch"]));
+            "海港急症室",
+            ["Jordan Ellis", "Dr. Martin Hayes"]));
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class PipelineAndCoexistenceTests : IDisposable
             ItemId = itemId,
             TemplateKey = hkProfile.GetTemplateKey(),
             SeriesKey = "jf_item_test",
-            Cues = [new CanonicalSubtitleCue { Index = 1, StartMs = 2_073_797, EndMs = 2_075_382, SourceText = "Are you really Harry Potter?", TokenizedText = "你真的是哈利·波特？" }]
+            Cues = [new CanonicalSubtitleCue { Index = 1, StartMs = 2_073_797, EndMs = 2_075_382, SourceText = "Are you really Thomas Reed?", TokenizedText = "你真的是湯瑪斯·列特？" }]
         });
 
         var svc = new VirtualSubtitleService(store, materializer, libMock.Object, NullLogger<VirtualSubtitleService>.Instance, () => config);
@@ -262,13 +262,13 @@ public class PipelineAndCoexistenceTests : IDisposable
         Assert.NotNull(jsResponse);
         Assert.Equal("application/json", jsResponse!.ContentType);
         var jsBody = Encoding.UTF8.GetString(jsResponse.Content);
-        Assert.Contains("你真的是哈利·波特？", jsBody);
+        Assert.Contains("你真的是湯瑪斯·列特？", jsBody);
         Assert.Contains("\"StartPositionTicks\":20737970000", jsBody);
 
         // Legacy 10000+ index fallback remains supported.
         var legacyResponse = svc.TryGetVirtualSubtitle(itemId, 10_000, "srt", 0, null, false, false, mediaSourceId);
         Assert.NotNull(legacyResponse);
-        Assert.Contains("你真的是哈利·波特？", Encoding.UTF8.GetString(legacyResponse!.Content));
+        Assert.Contains("你真的是湯瑪斯·列特？", Encoding.UTF8.GetString(legacyResponse!.Content));
     }
 
     [Fact]
@@ -455,18 +455,18 @@ public class PipelineAndCoexistenceTests : IDisposable
     {
         var window = new List<SubtitleCue>
         {
-            new() { Index = 245, Text = "But why would it choose me, then?" },
-            new() { Index = 246, Text = "I think we can expect great things from you, Mr. Potter." },
-            new() { Index = 247, Text = "After all, He Who Must Not Be Named was great." },
-            new() { Index = 248, Text = "- I thought he was evil.\n- Does one preclude the other?" }
+            new() { Index = 245, Text = "But why would it pick me, then?" },
+            new() { Index = 246, Text = "I think we can expect great things from you, Mr. Reed." },
+            new() { Index = 247, Text = "After all, the former director was brilliant." },
+            new() { Index = 248, Text = "- I thought he was ruthless.\n- Does one preclude the other?" }
         };
 
         var shifted = new Dictionary<int, string>
         {
-            [245] = "因為牠的兄弟羽毛",
-            [246] = "在你額上留下了這道疤。",
-            [247] = "那為甚麼它會選中我？",
-            [248] = "我想，哈利·波特先生，你將來必成大器。"
+            [245] = "因為那把鑰匙的另一半",
+            [246] = "還留在舊檔案室裡。",
+            [247] = "那為甚麼會選中我？",
+            [248] = "我想，湯瑪斯·列特先生，你將來必成大器。"
         };
 
         var (okShifted, _, reason) = TranslationPipelineService.ValidateChunkTranslations(window, shifted, new HashSet<string>());
@@ -475,10 +475,10 @@ public class PipelineAndCoexistenceTests : IDisposable
 
         var aligned = new Dictionary<int, string>
         {
-            [245] = "那為甚麼它會選中我？",
-            [246] = "波特先生，我想你將來必成大器。",
-            [247] = "畢竟，那個人也曾是個了不起的人物。",
-            [248] = "- 我以為他是邪惡的。\n- 兩者互相排斥嗎？"
+            [245] = "那為甚麼會選中我？",
+            [246] = "列特先生，我想你將來必成大器。",
+            [247] = "畢竟，前任主管也曾是個了不起的人物。",
+            [248] = "- 我以為他冷酷無情。\n- 兩者互相排斥嗎？"
         };
 
         var (okAligned, _, _) = TranslationPipelineService.ValidateChunkTranslations(window, aligned, new HashSet<string>());

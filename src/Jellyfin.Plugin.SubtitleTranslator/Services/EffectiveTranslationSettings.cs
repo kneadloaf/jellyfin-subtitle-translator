@@ -21,7 +21,7 @@ public static class TranslationDefaults
         "and recurring proper nouns (characters, places, organizations, in-universe terms) across the entire episode—including secondary characters introduced later. " +
         "Follow ONE consistent regional translation canon for {Locale} (never mix regional variants such as Mainland vs Hong Kong/Taiwan franchise names). " +
         "For each character, group recurring short names, surnames, nicknames, and pet names under that character's `forms` list instead of creating duplicate entries. " +
-        "When a recurring family, house, or clan surname is referenced collectively (e.g. 'a Weasley', 'the Malfoys', 'the Dursleys', 'a Longbottom'), also create a shared `term` entry for that surname (covering singular and plural) so collective family references stay tokenized and consistent across episodes. " +
+        "When a recurring family, house, or clan surname is referenced collectively (e.g. 'a Brooks', 'the Reeds', 'the Parkers'), also create a shared `term` entry for that surname (covering singular and plural) so collective family references stay tokenized and consistent across episodes. " +
         "{StyleNotes}";
 
     public const string Pass2SystemPrompt =

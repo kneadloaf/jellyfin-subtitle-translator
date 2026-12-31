@@ -857,7 +857,7 @@ public partial class TranslationPipelineService
         sb.AppendLine(effective.Pass2SystemPromptBase);
         if (usePlaceholderMode)
         {
-            sb.AppendLine("PLACEHOLDER RULE: Emit {{char:id}} ONLY when the full name is spoken. When a short name, surname, or nickname appears, emit its matching alias token (e.g. {{char:harry_potter.harry}} for 'Harry', {{char:harry_potter.potter}} for 'Mr. Potter')—NEVER expand a first name into a full name. For a one-off nickname not listed in the glossary, write the natural localized name directly and NEVER invent new placeholders.");
+            sb.AppendLine("PLACEHOLDER RULE: Emit {{char:id}} ONLY when the full name is spoken. When a short name, surname, or nickname appears, emit its matching alias token (e.g. {{char:thomas_reed.tom}} for 'Tom', {{char:thomas_reed.reed}} for 'Mr. Reed')—NEVER expand a first name into a full name. For a one-off nickname not listed in the glossary, write the natural localized name directly and NEVER invent new placeholders.");
         }
 
         sb.AppendLine("ALIGNMENT RULE: Strictly preserve 1-to-1 cue timestamp alignment—every cue id must translate ONLY the spoken words of that exact id. Never split one source cue across two ids, never shift clauses into the next id, and never drop cues at the end of the block.");

@@ -2567,9 +2567,9 @@
 
                 function buildGlossaryFormRowHtml(fKey, fSrc, loc, txt) {
                     return '<div class="st-kv-row st-kv-row-3 stg-form-row" data-form-key="' + escapeHtml(fKey || '') + '">' +
-                        '<input type="text" class="stg-form-src" value="' + escapeHtml(fSrc || '') + '" placeholder="Spoken form (e.g. Harry)" />' +
+                        '<input type="text" class="stg-form-src" value="' + escapeHtml(fSrc || '') + '" placeholder="Spoken form (e.g. Tom)" />' +
                         '<select class="stg-form-loc" aria-label="Alias locale">' + buildLocaleSelectOptions(loc) + '</select>' +
-                        '<input type="text" class="stg-form-txt" value="' + escapeHtml(txt || '') + '" placeholder="Localized (e.g. 哈利)" />' +
+                        '<input type="text" class="stg-form-txt" value="' + escapeHtml(txt || '') + '" placeholder="Localized (e.g. 湯姆)" />' +
                         '<button type="button" class="st-btn st-btn-sm st-btn-danger stg-row-rm">Remove</button>' +
                     '</div>';
                 }
@@ -2661,9 +2661,9 @@
                                         '<option value="char"' + (e.category === 'char' ? ' selected' : '') + '>Character</option>' +
                                         '<option value="place"' + (e.category === 'place' ? ' selected' : '') + '>Place</option>' +
                                         '<option value="org"' + (e.category === 'org' ? ' selected' : '') + '>Organization</option>' +
-                                        '<option value="term"' + (e.category === 'term' ? ' selected' : '') + '>Term / family / spell</option>' +
+                                        '<option value="term"' + (e.category === 'term' ? ' selected' : '') + '>Term / family / concept</option>' +
                                     '</select></div>' +
-                                    '<div class="st-field"><label>Original source name</label><input type="text" class="stg-src" value="' + escapeHtml(e.sourceName) + '" placeholder="e.g. Harry Potter" /></div>' +
+                                    '<div class="st-field"><label>Original source name</label><input type="text" class="stg-src" value="' + escapeHtml(e.sourceName) + '" placeholder="e.g. Thomas Reed" /></div>' +
                                 '</div>' +
                                 '<div class="st-field"><label>Notes (optional)</label><input type="text" class="stg-notes" value="' + escapeHtml(e.notes) + '" placeholder="Role, context, or pronunciation hint" /></div>' +
                                 '<div class="st-sublist">' +
@@ -2673,7 +2673,7 @@
                                 '</div>' +
                                 '<div class="st-sublist">' +
                                     '<div class="st-sublist-title">Short names, surnames &amp; nicknames (optional)</div>' +
-                                    '<div class="stg-forms-list">' + (formRows.length ? formRows.join('') : '<div class="st-help" style="margin-bottom:8px;">No aliases yet — add short names like "Harry" → "哈利" or "Mr. Potter" → "波特先生".</div>') + '</div>' +
+                                    '<div class="stg-forms-list">' + (formRows.length ? formRows.join('') : '<div class="st-help" style="margin-bottom:8px;">No aliases yet — add short names like "Tom" → "湯姆" or "Mr. Reed" → "列特先生".</div>') + '</div>' +
                                     '<button type="button" class="st-btn st-btn-sm stg-form-add">+ Add alias</button>' +
                                 '</div>' +
                                 '<div class="st-item-head" style="margin-top:8px;">' +

@@ -25,12 +25,12 @@ public static class GlossaryProvenance
 
 /// <summary>
 /// A named alias, short name, nickname, or honorific form belonging to a <see cref="GlossaryEntry"/>
-/// (e.g. key "harry" -> "Harry" -> zh-HK "哈利", referenced as {{char:harry_potter.harry}}).
+/// (e.g. key "tom" -> "Tom" -> zh-HK "湯姆", referenced as {{char:thomas_reed.tom}}).
 /// </summary>
 public sealed class GlossaryForm
 {
     /// <summary>
-    /// Gets or sets the stable form slug used in placeholders (e.g. "harry", "potter", "duddykins").
+    /// Gets or sets the stable form slug used in placeholders (e.g. "tom", "reed", "danny").
     /// </summary>
     public string Key { get; set; } = string.Empty;
 
@@ -76,7 +76,7 @@ public sealed class GlossaryEntry
     public List<string> Aliases { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets named alias/nickname/short-name forms with localized renderings (e.g. {{char:harry_potter.harry}}).
+    /// Gets or sets named alias/nickname/short-name forms with localized renderings (e.g. {{char:thomas_reed.tom}}).
     /// </summary>
     public List<GlossaryForm> Forms { get; set; } = [];
 
@@ -101,7 +101,7 @@ public sealed class GlossaryEntry
     public string PlaceholderToken => $"{{{{{Category}:{Id}}}}}";
 
     /// <summary>
-    /// Builds the placeholder token for a named alias form (e.g. {{char:harry_potter.harry}}).
+    /// Builds the placeholder token for a named alias form (e.g. {{char:thomas_reed.tom}}).
     /// </summary>
     public string GetFormToken(string formKey) => $"{{{{{Category}:{Id}.{formKey}}}}}";
 }

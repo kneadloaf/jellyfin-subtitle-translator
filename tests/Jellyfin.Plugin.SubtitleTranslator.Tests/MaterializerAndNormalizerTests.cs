@@ -49,13 +49,13 @@ public class MaterializerAndNormalizerTests : IDisposable
                 },
                 new GlossaryEntry
                 {
-                    Id = "starfleet",
+                    Id = "harbor_guild",
                     Category = "org",
-                    SourceName = "Starfleet",
+                    SourceName = "Harbor Guild",
                     Values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                     {
-                        ["zh-HK"] = "星際艦隊",
-                        ["zh-TW"] = "星聯艦隊"
+                        ["zh-HK"] = "海港公會",
+                        ["zh-TW"] = "港灣公會"
                     },
                     Provenance = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                     {
@@ -97,8 +97,8 @@ public class MaterializerAndNormalizerTests : IDisposable
                     Index = 1,
                     StartMs = 1000,
                     EndMs = 4000,
-                    SourceText = "Sarah Chen brought strawberries to Starfleet.",
-                    TokenizedText = "{{char:sarah_chen}}帶了草莓去{{org:starfleet}}。"
+                    SourceText = "Sarah Chen brought strawberries to Harbor Guild.",
+                    TokenizedText = "{{char:sarah_chen}}帶了草莓去{{org:harbor_guild}}。"
                 }
             ]
         };
@@ -110,17 +110,17 @@ public class MaterializerAndNormalizerTests : IDisposable
 
         // HK: User override wins for Sarah Chen even under hybrid policy; regional override turns 草莓 into 士多啤梨.
         var hkSrt = Encoding.UTF8.GetString(materializer.MaterializeBytes(ir, hk, "srt", enableDiskCache: true));
-        Assert.Contains("陳莎拉帶了士多啤梨去星際艦隊。", hkSrt);
+        Assert.Contains("陳莎拉帶了士多啤梨去海港公會。", hkSrt);
 
-        // TW: Under hybrid policy, non-official LLM personal name stays Sarah Chen while org localizes to 星聯艦隊.
+        // TW: Under hybrid policy, non-official LLM personal name stays Sarah Chen while org localizes to 港灣公會.
         var twSrt = Encoding.UTF8.GetString(materializer.MaterializeBytes(ir, tw, "srt", enableDiskCache: true));
-        Assert.Contains("Sarah Chen帶了草莓去星聯艦隊。", twSrt);
+        Assert.Contains("Sarah Chen帶了草莓去港灣公會。", twSrt);
 
         // Editing the glossary increments Version -> immediate re-materialization without stale cache.
         glossary.Entries[0].Values["zh-HK"] = "莎拉·陳";
         store.SaveGlossary(glossary);
         var hkUpdated = Encoding.UTF8.GetString(materializer.MaterializeBytes(ir, hk, "srt", enableDiskCache: true));
-        Assert.Contains("莎拉·陳帶了士多啤梨去星際艦隊。", hkUpdated);
+        Assert.Contains("莎拉·陳帶了士多啤梨去海港公會。", hkUpdated);
     }
 
     [Fact]
@@ -172,21 +172,21 @@ public class MaterializerAndNormalizerTests : IDisposable
 
         var glossary = new SeriesGlossary
         {
-            SeriesKey = "hp_test",
-            DisplayTitle = "Harry Potter"
+            SeriesKey = "drama_test",
+            DisplayTitle = "Northgate Drama"
         };
-        MetadataEnrichmentService.MergeEntryValue(glossary, "char", "Harry Potter", "zh-HK", "哈利·波特", GlossaryProvenance.User);
-        MetadataEnrichmentService.MergeEntryForm(glossary, "char", "Harry Potter", "harry", "Harry", "zh-HK", "哈利", GlossaryProvenance.User);
-        MetadataEnrichmentService.MergeEntryForm(glossary, "char", "Harry Potter", "potter", "Potter", "zh-HK", "波特", GlossaryProvenance.User);
-        MetadataEnrichmentService.MergeEntryValue(glossary, "char", "Dudley Dursley", "zh-HK", "達力·德思禮", GlossaryProvenance.User);
-        MetadataEnrichmentService.MergeEntryForm(glossary, "char", "Dudley Dursley", "duddykins", "Duddykins", "zh-HK", "達達", GlossaryProvenance.User);
+        MetadataEnrichmentService.MergeEntryValue(glossary, "char", "Thomas Reed", "zh-HK", "湯瑪斯·列特", GlossaryProvenance.User);
+        MetadataEnrichmentService.MergeEntryForm(glossary, "char", "Thomas Reed", "tom", "Tom", "zh-HK", "湯姆", GlossaryProvenance.User);
+        MetadataEnrichmentService.MergeEntryForm(glossary, "char", "Thomas Reed", "reed", "Reed", "zh-HK", "列特", GlossaryProvenance.User);
+        MetadataEnrichmentService.MergeEntryValue(glossary, "char", "Daniel Brooks", "zh-HK", "丹尼爾·布魯克斯", GlossaryProvenance.User);
+        MetadataEnrichmentService.MergeEntryForm(glossary, "char", "Daniel Brooks", "danny", "Danny", "zh-HK", "丹丹", GlossaryProvenance.User);
         store.SaveGlossary(glossary);
 
         var ir = new CanonicalSubtitleIr
         {
             ItemId = Guid.NewGuid(),
             TemplateKey = "group_zh-written",
-            SeriesKey = "hp_test",
+            SeriesKey = "drama_test",
             Cues =
             [
                 new CanonicalSubtitleCue
@@ -194,8 +194,8 @@ public class MaterializerAndNormalizerTests : IDisposable
                     Index = 1,
                     StartMs = 1000,
                     EndMs = 4000,
-                    SourceText = "Come on, Harry! Mr. Potter, meet Duddykins.",
-                    TokenizedText = "快點，{{char:harry_potter.harry}}！{{char:harry_potter.potter}}先生，見見{{char:dudley_dursley.duddykins}}。"
+                    SourceText = "Come on, Tom! Mr. Reed, meet Danny.",
+                    TokenizedText = "快點，{{char:thomas_reed.tom}}！{{char:thomas_reed.reed}}先生，見見{{char:daniel_brooks.danny}}。"
                 }
             ]
         };
@@ -204,13 +204,13 @@ public class MaterializerAndNormalizerTests : IDisposable
         hk.NamingPolicy = "localize-all";
 
         var srt = Encoding.UTF8.GetString(materializer.MaterializeBytes(ir, hk, "srt", enableDiskCache: false));
-        Assert.Contains("快點，哈利！波特先生，見見達達。", srt);
-        Assert.DoesNotContain("哈利·波特先生", srt);
+        Assert.Contains("快點，湯姆！列特先生，見見丹丹。", srt);
+        Assert.DoesNotContain("湯瑪斯·列特先生", srt);
 
         // Spoken Cantonese (yue-HK, TmdbLanguage=zh-HK) automatically inherits zh-HK user/official glossary entries & forms.
         var yue = TargetProfile.CreateStarterPresets().First(p => p.Id == "yue-hk-spoken");
         var yueSrt = Encoding.UTF8.GetString(materializer.MaterializeBytes(ir, yue, "srt", enableDiskCache: false));
-        Assert.Contains("快點，哈利！波特先生，見見達達。", yueSrt);
+        Assert.Contains("快點，湯姆！列特先生，見見丹丹。", yueSrt);
     }
 
     public void Dispose()

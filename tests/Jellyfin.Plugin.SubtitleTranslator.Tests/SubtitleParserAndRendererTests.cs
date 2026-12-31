@@ -90,7 +90,7 @@ public class SubtitleParserAndRendererTests
 
             2
             00:00:04,000 --> 00:00:07,000
-            <i>♪ You might belong in Gryffindor ♪</i>
+            <i>♪ Welcome to the northern hall ♪</i>
             """;
 
         var parsed = SubtitleParser.Parse(srt, "srt");
@@ -102,13 +102,13 @@ public class SubtitleParserAndRendererTests
         var materialized = new List<MaterializedCue>
         {
             new(1, 1000, 3000, "♪", "♪", false, false, true, null),
-            new(2, 4000, 7000, "♪ 你或許屬於葛來分多 ♪", "♪ You might belong in Gryffindor ♪", true, false, true, null),
+            new(2, 4000, 7000, "♪ 歡迎來到北方大廳 ♪", "♪ Welcome to the northern hall ♪", true, false, true, null),
             new(3, 8000, 10000, "－快還給我！／－別碰我！", "- Give it!\n- Get off!", false, false, false, null)
         };
 
         var rendered = SubtitleRenderer.Render(materialized, "srt", bilingual: false, stripSdhCues: true);
         Assert.DoesNotContain("\n♪\n", rendered);
-        Assert.Contains("<i>♪ 你或許屬於葛來分多 ♪</i>", rendered);
+        Assert.Contains("<i>♪ 歡迎來到北方大廳 ♪</i>", rendered);
         Assert.Contains("- 快還給我！\n- 別碰我！", rendered);
     }
 }

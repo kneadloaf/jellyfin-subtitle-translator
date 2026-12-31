@@ -95,7 +95,7 @@ public class EffectiveTranslationSettingsTests
 
         var fullPass2 = TranslationPipelineService.BuildPass2SystemPrompt(resolvedCustom, usePlaceholderMode: true);
         Assert.Contains("Custom yue-HK prompt", fullPass2);
-        Assert.Contains("{{char:harry_potter.harry}}", fullPass2);
+        Assert.Contains("{{char:thomas_reed.tom}}", fullPass2);
         Assert.Contains("STRICT JSON", fullPass2);
     }
 
