@@ -23,5 +23,5 @@ dotnet test Jellyfin.Plugin.SubtitleTranslator.sln -c Release
 - Keep `Jellyfin.Controller` and `Jellyfin.Model` with `<ExcludeAssets>runtime</ExcludeAssets>` in `src/Jellyfin.Plugin.SubtitleTranslator/Jellyfin.Plugin.SubtitleTranslator.csproj` so server host assemblies are never bundled into the plugin folder.
 - Keep the plugin self-contained with zero third-party plugin dependencies or `jellyfin-web` DOM injection hacks.
 - Do not write translated subtitle files into media folders automatically; store glossaries, canonical IRs, checkpoints, and queue state under Jellyfin's plugin data directory (`IApplicationPaths.DataPath`) and materialized caches under `IApplicationPaths.CachePath`. Only write a sidecar `.srt` when the user explicitly triggers the Export action.
-- Preserve virtual stream index separation (`10000+`) and MVC filter ordering so this plugin coexists cleanly with `jellyfin-opencc`.
+- Preserve outer MVC filter ordering (`Order = -100`), contiguous array-aligned virtual stream indexing (`MediaStreams[stream.Index] == stream`), and per-item assigned index routing (with legacy `10000+` fallback) so this plugin works cleanly in `jellyfin-web` / Jellyfin iOS and coexists with `jellyfin-opencc`.
 - Update `DESIGN.md`, `ARCHITECTURE.md`, or `THIRD_PARTY_NOTICES.md` in the same change whenever behavior, structure, or bundled material changes.

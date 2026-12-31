@@ -54,7 +54,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 
         serviceCollection.Configure<MvcOptions>(options =>
         {
-            options.Filters.AddService<TranslatorPlaybackActionFilter>();
+            // Negative order (-100) makes this filter an outer wrapper around lower-priority/default-order
+            // filters (such as jellyfin-opencc at Order 0/50): on outgoing responses OpenCC appends first
+            // and this plugin appends contiguous virtual indices immediately after; on incoming requests
+            // this plugin intercepts only its own assigned indices and passes OpenCC/real indices through.
+            options.Filters.AddService<TranslatorPlaybackActionFilter>(order: -100);
         });
     }
 }

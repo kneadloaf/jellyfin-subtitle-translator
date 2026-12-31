@@ -34,10 +34,11 @@ public partial class TranslatorPlaybackActionFilter : IAsyncActionFilter, IOrder
     }
 
     /// <summary>
-    /// Runs after lower-order filters (such as jellyfin-opencc at default Order 0) on outgoing responses
-    /// so our high-index virtual tracks never interfere with OpenCC stream detection.
+    /// Outer wrapper order (-100) so on incoming requests this filter intercepts its own assigned
+    /// virtual indices before passing real/OpenCC indices through, and on outgoing responses it runs
+    /// after jellyfin-opencc (Order 0/50) so contiguous virtual indices append cleanly after OpenCC.
     /// </summary>
-    public int Order => 100;
+    public int Order => -100;
 
     /// <inheritdoc />
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
@@ -52,7 +53,7 @@ public partial class TranslatorPlaybackActionFilter : IAsyncActionFilter, IOrder
         var controllerName = descriptor?.ControllerName ?? string.Empty;
         var actionName = descriptor?.ActionName ?? string.Empty;
 
-        // 1. Intercept SubtitleController.GetSubtitle / GetSubtitleWithTicks for indices >= 10000.
+        // 1. Intercept SubtitleController.GetSubtitle / GetSubtitleWithTicks for this plugin's virtual indices.
         if (string.Equals(controllerName, "Subtitle", StringComparison.OrdinalIgnoreCase)
             && (string.Equals(actionName, "GetSubtitle", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(actionName, "GetSubtitleWithTicks", StringComparison.OrdinalIgnoreCase)))
@@ -68,9 +69,9 @@ public partial class TranslatorPlaybackActionFilter : IAsyncActionFilter, IOrder
 
         // 2. Intercept MediaInfoController PlaybackInfo when client selects one of our virtual indices.
         int? requestedVirtualIndex = null;
+        string? requestedProfileId = null;
         Guid playbackItemId = Guid.Empty;
         DeviceProfile? deviceProfile = null;
-        long startPositionTicks = 0;
 
         var isPlaybackInfo = string.Equals(controllerName, "MediaInfo", StringComparison.OrdinalIgnoreCase)
             && (string.Equals(actionName, "GetPostedPlaybackInfo", StringComparison.OrdinalIgnoreCase)
@@ -79,26 +80,32 @@ public partial class TranslatorPlaybackActionFilter : IAsyncActionFilter, IOrder
         if (isPlaybackInfo)
         {
             playbackItemId = GetGuidArg(context, "itemId");
+            var mediaSourceId = GetStringArg(context, "mediaSourceId");
             var playbackInfoDto = context.ActionArguments.TryGetValue("playbackInfoDto", out var dtoObj) ? dtoObj : null;
+            mediaSourceId ??= GetDtoProperty<string>(playbackInfoDto, "MediaSourceId");
             deviceProfile = GetDtoProperty<DeviceProfile>(playbackInfoDto, "DeviceProfile");
-            startPositionTicks = GetLongArg(context, "startTimeTicks")
-                ?? GetDtoNullableLong(playbackInfoDto, "StartTimeTicks")
-                ?? 0;
 
             var subtitleStreamIndex = GetIntArg(context, "subtitleStreamIndex")
                 ?? GetDtoNullableInt(playbackInfoDto, "SubtitleStreamIndex");
 
-            if (playbackItemId != Guid.Empty
-                && subtitleStreamIndex.HasValue
-                && _virtualSubtitleService.IsVirtualIndexForItem(playbackItemId, subtitleStreamIndex.Value))
+            if (playbackItemId != Guid.Empty && subtitleStreamIndex.HasValue)
             {
-                requestedVirtualIndex = subtitleStreamIndex.Value;
-                if (context.ActionArguments.ContainsKey("subtitleStreamIndex"))
-                {
-                    context.ActionArguments["subtitleStreamIndex"] = -1;
-                }
+                var resolvedProfileId = _virtualSubtitleService.TryResolveVirtualProfileId(
+                    playbackItemId,
+                    mediaSourceId,
+                    subtitleStreamIndex.Value);
 
-                SetDtoProperty(playbackInfoDto, "SubtitleStreamIndex", -1);
+                if (resolvedProfileId is not null)
+                {
+                    requestedVirtualIndex = subtitleStreamIndex.Value;
+                    requestedProfileId = resolvedProfileId;
+                    if (context.ActionArguments.ContainsKey("subtitleStreamIndex"))
+                    {
+                        context.ActionArguments["subtitleStreamIndex"] = -1;
+                    }
+
+                    SetDtoProperty(playbackInfoDto, "SubtitleStreamIndex", -1);
+                }
             }
         }
 
@@ -127,7 +134,7 @@ public partial class TranslatorPlaybackActionFilter : IAsyncActionFilter, IOrder
                             deviceProfile,
                             accessToken,
                             requestedVirtualIndex,
-                            startPositionTicks);
+                            requestedProfileId);
                     }
 
                     break;
@@ -174,11 +181,12 @@ public partial class TranslatorPlaybackActionFilter : IAsyncActionFilter, IOrder
         }
 
         var index = GetIntArg(context, "index") ?? GetIntArg(context, "routeIndex");
-        if (itemId == Guid.Empty || !index.HasValue || index.Value < SourceTrackSelector.VirtualIndexBase)
+        if (itemId == Guid.Empty || !index.HasValue || index.Value < 0)
         {
             return false;
         }
 
+        var mediaSourceId = GetStringArg(context, "mediaSourceId") ?? GetStringArg(context, "routeMediaSourceId");
         var format = GetStringArg(context, "format") ?? GetStringArg(context, "routeFormat");
         var startPositionTicks = GetLongArg(context, "startPositionTicks") ?? GetLongArg(context, "routeStartPositionTicks") ?? 0;
         var endPositionTicks = GetLongArg(context, "endPositionTicks");
@@ -192,7 +200,8 @@ public partial class TranslatorPlaybackActionFilter : IAsyncActionFilter, IOrder
             startPositionTicks,
             endPositionTicks,
             copyTimestamps,
-            addVttTimeMap);
+            addVttTimeMap,
+            mediaSourceId);
 
         if (result is null)
         {
@@ -245,9 +254,6 @@ public partial class TranslatorPlaybackActionFilter : IAsyncActionFilter, IOrder
 
     private static int? GetDtoNullableInt(object? dto, string propertyName) =>
         dto?.GetType().GetProperty(propertyName)?.GetValue(dto) is int i ? i : null;
-
-    private static long? GetDtoNullableLong(object? dto, string propertyName) =>
-        dto?.GetType().GetProperty(propertyName)?.GetValue(dto) is long l ? l : null;
 
     private static void SetDtoProperty(object? dto, string propertyName, object? value)
     {

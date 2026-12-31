@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Jellyfin.Plugin.SubtitleTranslator.Configuration;
@@ -16,24 +17,30 @@ namespace Jellyfin.Plugin.SubtitleTranslator.Services;
 public sealed record VirtualSubtitleResponse(byte[] Content, string ContentType);
 
 /// <summary>
-/// Deterministic mapping between a reserved virtual stream index (10000+) and an enabled TargetProfile.
+/// Mapping between a virtual stream index and an enabled TargetProfile.
 /// </summary>
 public sealed record VirtualProfileTrack(int VirtualIndex, TargetProfile Profile);
 
 /// <summary>
-/// Injects ready LLM-translated virtual tracks (using reserved indices 10000+ to coexist cleanly
-/// with jellyfin-opencc) and materializes them dynamically from canonical IR on demand.
+/// Injects ready LLM-translated virtual tracks with contiguous array-aligned indices (so jellyfin-web
+/// and Jellyfin iOS clients that look up MediaStreams[DefaultSubtitleStreamIndex] find the track cleanly)
+/// while coexisting with jellyfin-opencc and keeping legacy 10000+ index resolution as a fallback.
 /// </summary>
 public partial class VirtualSubtitleService
 {
-    private static readonly Regex DeliveryUrlFormatRegex = CreateDeliveryUrlFormatRegex();
-    private static readonly string[] PreferredExternalTextFormats = ["srt", "vtt", "ass", "js"];
+    private static readonly Regex DeliveryUrlDetailsRegex = CreateDeliveryUrlDetailsRegex();
+    private static readonly string[] PreferredExternalTextFormats = ["vtt", "srt", "ass", "js"];
 
     private readonly PluginDataStore _store;
     private readonly SubtitleMaterializer _materializer;
     private readonly ILibraryManager _libraryManager;
     private readonly ILogger<VirtualSubtitleService> _logger;
     private readonly Func<PluginConfiguration> _configProvider;
+
+    // Tracks the contiguous virtual indices assigned per (itemId, mediaSourceId) and per itemId
+    // so incoming PlaybackInfo / GetSubtitle requests resolve unambiguously without colliding with OpenCC.
+    private readonly ConcurrentDictionary<(Guid ItemId, string MediaSourceId), IReadOnlyDictionary<int, string>> _assignedByMediaSource = new();
+    private readonly ConcurrentDictionary<Guid, IReadOnlyDictionary<int, string>> _assignedByItem = new();
 
     public VirtualSubtitleService(
         PluginDataStore store,
@@ -52,21 +59,28 @@ public partial class VirtualSubtitleService
     public PluginConfiguration Configuration => _configProvider();
 
     /// <summary>
-    /// Returns true if <paramref name="subtitleStreamIndex"/> belongs to one of this plugin's ready virtual tracks.
+    /// Resolves the target profile ID if <paramref name="subtitleStreamIndex"/> belongs to one of this plugin's
+    /// virtual tracks for the given item (checking both contiguous assigned indices and legacy 10000+ fallback).
     /// </summary>
-    public bool IsVirtualIndexForItem(Guid itemId, int subtitleStreamIndex)
+    public string? TryResolveVirtualProfileId(Guid itemId, string? mediaSourceId, int subtitleStreamIndex)
     {
         var config = Configuration;
-        if (!config.Enabled || subtitleStreamIndex < SourceTrackSelector.VirtualIndexBase)
+        if (!config.Enabled || itemId == Guid.Empty || subtitleStreamIndex < 0)
         {
-            return false;
+            return null;
         }
 
-        return ResolveProfileByVirtualIndex(itemId, subtitleStreamIndex, config) is not null;
+        return ResolveProfileByVirtualIndex(itemId, mediaSourceId, subtitleStreamIndex, config)?.Id;
     }
 
     /// <summary>
-    /// Computes all ready virtual tracks for an item, suppressing any profile whose physical .llm.srt sidecar
+    /// Returns true if <paramref name="subtitleStreamIndex"/> belongs to one of this plugin's ready virtual tracks.
+    /// </summary>
+    public bool IsVirtualIndexForItem(Guid itemId, int subtitleStreamIndex, string? mediaSourceId = null) =>
+        TryResolveVirtualProfileId(itemId, mediaSourceId, subtitleStreamIndex) is not null;
+
+    /// <summary>
+    /// Computes all ready target profiles for an item, suppressing any profile whose physical .llm.srt sidecar
     /// is already present in Jellyfin's real stream list.
     /// </summary>
     public List<VirtualProfileTrack> GetReadyVirtualTracks(
@@ -81,6 +95,7 @@ public partial class VirtualSubtitleService
 
         var existingList = existingStreams?.ToList() ?? [];
         var tracks = new List<VirtualProfileTrack>();
+        var nextIndex = ComputeNextContiguousIndex(existingList);
 
         for (var i = 0; i < config.TargetProfiles.Length; i++)
         {
@@ -100,14 +115,15 @@ public partial class VirtualSubtitleService
                 continue;
             }
 
-            tracks.Add(new VirtualProfileTrack(SourceTrackSelector.VirtualIndexBase + i, profile));
+            tracks.Add(new VirtualProfileTrack(nextIndex++, profile));
         }
 
         return tracks;
     }
 
     /// <summary>
-    /// Injects virtual translated subtitle tracks into a <see cref="MediaSourceInfo"/>.
+    /// Injects virtual translated subtitle tracks into a <see cref="MediaSourceInfo"/> using contiguous
+    /// array-aligned indices so MediaStreams[stream.Index] == stream on jellyfin-web / Jellyfin iOS.
     /// </summary>
     public void InjectIntoMediaSource(
         MediaSourceInfo mediaSource,
@@ -115,7 +131,7 @@ public partial class VirtualSubtitleService
         DeviceProfile? deviceProfile = null,
         string? accessToken = null,
         int? requestedVirtualSubtitleIndex = null,
-        long startPositionTicks = 0)
+        string? requestedProfileId = null)
     {
         var config = Configuration;
         if (!config.Enabled || mediaSource.MediaStreams is null || itemId == Guid.Empty)
@@ -123,49 +139,70 @@ public partial class VirtualSubtitleService
             return;
         }
 
-        var readyTracks = GetReadyVirtualTracks(itemId, mediaSource.MediaStreams, config);
-        if (readyTracks.Count == 0)
+        var readyProfiles = GetReadyProfiles(itemId, mediaSource.MediaStreams, config);
+        if (readyProfiles.Count == 0)
         {
             return;
         }
 
-        var existingIndices = mediaSource.MediaStreams.Select(s => s.Index).ToHashSet();
+        var effectiveMediaSourceId = string.IsNullOrWhiteSpace(mediaSource.Id)
+            ? itemId.ToString("N", CultureInfo.InvariantCulture)
+            : mediaSource.Id;
+
         var updatedStreams = new List<MediaStream>(mediaSource.MediaStreams);
-        var hasRequestedVirtual = false;
+        var assignedMap = new Dictionary<int, string>();
+        var nextIndex = ComputeNextContiguousIndex(updatedStreams);
+        int? resolvedRequestedIndex = null;
+        int? firstInjectedIndex = null;
 
-        foreach (var track in readyTracks)
+        foreach (var profile in readyProfiles)
         {
-            if (requestedVirtualSubtitleIndex.HasValue && track.VirtualIndex == requestedVirtualSubtitleIndex.Value)
+            var expectedTitle = FormatTrackTitle(profile, config);
+            var existingVirtual = updatedStreams.FirstOrDefault(s =>
+                s.Type == MediaStreamType.Subtitle
+                && s.IsExternal
+                && string.Equals(s.Title, expectedTitle, StringComparison.Ordinal));
+
+            int assignedIndex;
+            if (existingVirtual is not null)
             {
-                hasRequestedVirtual = true;
+                assignedIndex = existingVirtual.Index;
+            }
+            else
+            {
+                assignedIndex = nextIndex++;
+                updatedStreams.Add(CreateVirtualMediaStream(
+                    profile,
+                    assignedIndex,
+                    itemId,
+                    effectiveMediaSourceId,
+                    mediaSource.MediaStreams,
+                    deviceProfile,
+                    accessToken,
+                    config));
             }
 
-            if (existingIndices.Contains(track.VirtualIndex))
-            {
-                continue;
-            }
+            assignedMap[assignedIndex] = profile.Id;
+            firstInjectedIndex ??= assignedIndex;
 
-            updatedStreams.Add(CreateVirtualMediaStream(
-                track.Profile,
-                track.VirtualIndex,
-                itemId,
-                mediaSource.Id,
-                mediaSource.MediaStreams,
-                deviceProfile,
-                accessToken,
-                startPositionTicks,
-                config));
+            if ((!string.IsNullOrWhiteSpace(requestedProfileId)
+                    && string.Equals(profile.Id, requestedProfileId, StringComparison.OrdinalIgnoreCase))
+                || (requestedVirtualSubtitleIndex.HasValue && assignedIndex == requestedVirtualSubtitleIndex.Value))
+            {
+                resolvedRequestedIndex = assignedIndex;
+            }
         }
 
         mediaSource.MediaStreams = updatedStreams;
+        RecordAssignedIndices(itemId, effectiveMediaSourceId, assignedMap);
 
-        if (hasRequestedVirtual && requestedVirtualSubtitleIndex.HasValue)
+        if (resolvedRequestedIndex.HasValue)
         {
-            mediaSource.DefaultSubtitleStreamIndex = requestedVirtualSubtitleIndex.Value;
+            mediaSource.DefaultSubtitleStreamIndex = resolvedRequestedIndex.Value;
         }
-        else if (config.PreferTranslatedTrackAsDefault && !requestedVirtualSubtitleIndex.HasValue && readyTracks.Count > 0)
+        else if (config.PreferTranslatedTrackAsDefault && !requestedVirtualSubtitleIndex.HasValue && string.IsNullOrWhiteSpace(requestedProfileId) && firstInjectedIndex.HasValue)
         {
-            mediaSource.DefaultSubtitleStreamIndex = readyTracks[0].VirtualIndex;
+            mediaSource.DefaultSubtitleStreamIndex = firstInjectedIndex.Value;
         }
     }
 
@@ -190,41 +227,55 @@ public partial class VirtualSubtitleService
 
         if (dto.MediaStreams is { Length: > 0 })
         {
-            var readyTracks = GetReadyVirtualTracks(dto.Id, dto.MediaStreams, config);
-            if (readyTracks.Count > 0)
+            var readyProfiles = GetReadyProfiles(dto.Id, dto.MediaStreams, config);
+            if (readyProfiles.Count > 0)
             {
-                var existingIndices = dto.MediaStreams.Select(s => s.Index).ToHashSet();
-                var mediaSourceId = dto.MediaSources is { Length: > 0 }
+                var mediaSourceId = dto.MediaSources is { Length: > 0 } && !string.IsNullOrWhiteSpace(dto.MediaSources[0].Id)
                     ? dto.MediaSources[0].Id
                     : dto.Id.ToString("N", CultureInfo.InvariantCulture);
 
                 var updated = new List<MediaStream>(dto.MediaStreams);
-                foreach (var track in readyTracks)
+                var assignedMap = new Dictionary<int, string>();
+                var nextIndex = ComputeNextContiguousIndex(updated);
+
+                foreach (var profile in readyProfiles)
                 {
-                    if (existingIndices.Contains(track.VirtualIndex))
+                    var expectedTitle = FormatTrackTitle(profile, config);
+                    var existingVirtual = updated.FirstOrDefault(s =>
+                        s.Type == MediaStreamType.Subtitle
+                        && s.IsExternal
+                        && string.Equals(s.Title, expectedTitle, StringComparison.Ordinal));
+
+                    int assignedIndex;
+                    if (existingVirtual is not null)
                     {
-                        continue;
+                        assignedIndex = existingVirtual.Index;
+                    }
+                    else
+                    {
+                        assignedIndex = nextIndex++;
+                        updated.Add(CreateVirtualMediaStream(
+                            profile,
+                            assignedIndex,
+                            dto.Id,
+                            mediaSourceId,
+                            dto.MediaStreams,
+                            deviceProfile: null,
+                            accessToken: null,
+                            config));
                     }
 
-                    updated.Add(CreateVirtualMediaStream(
-                        track.Profile,
-                        track.VirtualIndex,
-                        dto.Id,
-                        mediaSourceId,
-                        dto.MediaStreams,
-                        deviceProfile: null,
-                        accessToken: null,
-                        startPositionTicks: 0,
-                        config));
+                    assignedMap[assignedIndex] = profile.Id;
                 }
 
                 dto.MediaStreams = updated.ToArray();
+                RecordAssignedIndices(dto.Id, mediaSourceId, assignedMap);
             }
         }
     }
 
     /// <summary>
-    /// Fulfills a subtitle streaming / HLS request if <paramref name="requestedIndex"/> belongs to this plugin.
+    /// Fulfills a subtitle streaming request if <paramref name="requestedIndex"/> belongs to this plugin.
     /// </summary>
     public VirtualSubtitleResponse? TryGetVirtualSubtitle(
         Guid itemId,
@@ -233,15 +284,16 @@ public partial class VirtualSubtitleService
         long startPositionTicks,
         long? endPositionTicks,
         bool copyTimestamps,
-        bool addVttTimeMap)
+        bool addVttTimeMap,
+        string? mediaSourceId = null)
     {
         var config = Configuration;
-        if (!config.Enabled || requestedIndex < SourceTrackSelector.VirtualIndexBase)
+        if (!config.Enabled || itemId == Guid.Empty || requestedIndex < 0)
         {
             return null;
         }
 
-        var profile = ResolveProfileByVirtualIndex(itemId, requestedIndex, config);
+        var profile = ResolveProfileByVirtualIndex(itemId, mediaSourceId, requestedIndex, config);
         if (profile is null)
         {
             return null;
@@ -289,21 +341,100 @@ public partial class VirtualSubtitleService
             .Replace("{Locale}", profile.Locale, StringComparison.OrdinalIgnoreCase);
     }
 
-    private TargetProfile? ResolveProfileByVirtualIndex(Guid itemId, int virtualIndex, PluginConfiguration config)
+    private List<TargetProfile> GetReadyProfiles(
+        Guid itemId,
+        IEnumerable<MediaStream> existingStreams,
+        PluginConfiguration config)
     {
+        var existingList = existingStreams.ToList();
+        var profiles = new List<TargetProfile>();
+
+        foreach (var profile in config.TargetProfiles)
+        {
+            if (!profile.Enabled)
+            {
+                continue;
+            }
+
+            if (!_store.HasIr(itemId, profile.GetTemplateKey()))
+            {
+                continue;
+            }
+
+            if (HasMatchingExportedSidecar(existingList, profile))
+            {
+                continue;
+            }
+
+            profiles.Add(profile);
+        }
+
+        return profiles;
+    }
+
+    private static int ComputeNextContiguousIndex(IReadOnlyList<MediaStream> existingStreams)
+    {
+        if (existingStreams.Count == 0)
+        {
+            return 0;
+        }
+
+        var maxExistingIndex = existingStreams.Max(s => s.Index);
+        return Math.Max(existingStreams.Count, maxExistingIndex + 1);
+    }
+
+    private void RecordAssignedIndices(Guid itemId, string mediaSourceId, IReadOnlyDictionary<int, string> map)
+    {
+        if (map.Count == 0)
+        {
+            return;
+        }
+
+        _assignedByMediaSource[(itemId, mediaSourceId)] = map;
+        _assignedByItem[itemId] = map;
+    }
+
+    private TargetProfile? ResolveProfileByVirtualIndex(
+        Guid itemId,
+        string? mediaSourceId,
+        int virtualIndex,
+        PluginConfiguration config)
+    {
+        // 1. Check exact contiguous index assigned to this (itemId, mediaSourceId).
+        if (!string.IsNullOrWhiteSpace(mediaSourceId)
+            && _assignedByMediaSource.TryGetValue((itemId, mediaSourceId), out var sourceMap)
+            && sourceMap.TryGetValue(virtualIndex, out var sourceProfileId))
+        {
+            return ResolveEnabledReadyProfileById(itemId, sourceProfileId, config);
+        }
+
+        // 2. Check item-level assigned contiguous index map.
+        if (_assignedByItem.TryGetValue(itemId, out var itemMap)
+            && itemMap.TryGetValue(virtualIndex, out var itemProfileId))
+        {
+            return ResolveEnabledReadyProfileById(itemId, itemProfileId, config);
+        }
+
+        // 3. Backward-compatible fallback for legacy 10000+ virtual stream indices.
         var slot = virtualIndex - SourceTrackSelector.VirtualIndexBase;
-        if (slot < 0 || slot >= config.TargetProfiles.Length)
+        if (slot >= 0 && slot < config.TargetProfiles.Length)
         {
-            return null;
+            var profile = config.TargetProfiles[slot];
+            if (profile.Enabled && _store.HasIr(itemId, profile.GetTemplateKey()))
+            {
+                return profile;
+            }
         }
 
-        var profile = config.TargetProfiles[slot];
-        if (!profile.Enabled)
-        {
-            return null;
-        }
+        return null;
+    }
 
-        return _store.HasIr(itemId, profile.GetTemplateKey()) ? profile : null;
+    private TargetProfile? ResolveEnabledReadyProfileById(Guid itemId, string profileId, PluginConfiguration config)
+    {
+        var profile = config.TargetProfiles.FirstOrDefault(p =>
+            p.Enabled && string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
+
+        return profile is not null && _store.HasIr(itemId, profile.GetTemplateKey()) ? profile : null;
     }
 
     private static bool HasMatchingExportedSidecar(List<MediaStream> existingStreams, TargetProfile profile)
@@ -323,17 +454,13 @@ public partial class VirtualSubtitleService
         TargetProfile profile,
         int virtualIndex,
         Guid itemId,
-        string? mediaSourceId,
+        string effectiveMediaSourceId,
         IReadOnlyList<MediaStream> existingStreams,
         DeviceProfile? deviceProfile,
         string? accessToken,
-        long startPositionTicks,
         PluginConfiguration config)
     {
-        var (deliveryMethod, deliveryFormat, codec) = ResolveDeliveryFormat(existingStreams, deviceProfile);
-        var effectiveMediaSourceId = string.IsNullOrWhiteSpace(mediaSourceId)
-            ? itemId.ToString("N", CultureInfo.InvariantCulture)
-            : mediaSourceId;
+        var (deliveryMethod, deliveryFormat, codec, deliveryStartTicks) = ResolveDeliveryFormat(existingStreams, deviceProfile);
 
         string? deliveryUrl = null;
         if (deliveryMethod == SubtitleDeliveryMethod.External)
@@ -344,7 +471,7 @@ public partial class VirtualSubtitleService
                 itemId.ToString("N", CultureInfo.InvariantCulture),
                 effectiveMediaSourceId,
                 virtualIndex.ToString(CultureInfo.InvariantCulture),
-                startPositionTicks.ToString(CultureInfo.InvariantCulture),
+                deliveryStartTicks.ToString(CultureInfo.InvariantCulture),
                 deliveryFormat);
 
             if (!string.IsNullOrEmpty(accessToken))
@@ -371,33 +498,41 @@ public partial class VirtualSubtitleService
         };
     }
 
-    private static (SubtitleDeliveryMethod Method, string DeliveryFormat, string Codec) ResolveDeliveryFormat(
+    private static (SubtitleDeliveryMethod Method, string DeliveryFormat, string Codec, long DeliveryStartTicks) ResolveDeliveryFormat(
         IReadOnlyList<MediaStream> existingStreams,
         DeviceProfile? deviceProfile)
     {
+        // Prefer mirroring a real (non-virtual) Jellyfin external subtitle's DeliveryUrl so both
+        // format (vtt/srt/ass/js) and startPositionTicks (0 for DirectPlay/HLS VOD) match Jellyfin's MediaInfoHelper.
         var existingExternal = existingStreams.FirstOrDefault(s =>
-            s.Type == MediaStreamType.Subtitle
-            && s.DeliveryMethod == SubtitleDeliveryMethod.External
-            && !string.IsNullOrWhiteSpace(s.DeliveryUrl));
+                s.Type == MediaStreamType.Subtitle
+                && s.DeliveryMethod == SubtitleDeliveryMethod.External
+                && !string.IsNullOrWhiteSpace(s.DeliveryUrl)
+                && !IsOtherPluginVirtualTrack(s))
+            ?? existingStreams.FirstOrDefault(s =>
+                s.Type == MediaStreamType.Subtitle
+                && s.DeliveryMethod == SubtitleDeliveryMethod.External
+                && !string.IsNullOrWhiteSpace(s.DeliveryUrl));
 
         if (existingExternal is not null)
         {
-            var match = DeliveryUrlFormatRegex.Match(existingExternal.DeliveryUrl!);
+            var match = DeliveryUrlDetailsRegex.Match(existingExternal.DeliveryUrl!);
             if (match.Success)
             {
-                var fmt = match.Groups[1].Value.ToLowerInvariant();
+                var fmt = match.Groups[2].Value.ToLowerInvariant();
                 if (fmt is "srt" or "vtt" or "ass" or "js")
                 {
-                    return (SubtitleDeliveryMethod.External, fmt, MapFormatToCodec(fmt));
+                    var mirroredTicks = !IsOtherPluginVirtualTrack(existingExternal)
+                        && long.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedTicks)
+                            ? parsedTicks
+                            : 0;
+                    return (SubtitleDeliveryMethod.External, fmt, MapFormatToCodec(fmt), mirroredTicks);
                 }
             }
         }
 
-        if (existingStreams.Any(s => s.Type == MediaStreamType.Subtitle && s.DeliveryMethod == SubtitleDeliveryMethod.Hls))
-        {
-            return (SubtitleDeliveryMethod.Hls, "vtt", "vtt");
-        }
-
+        // Check DeviceProfile for External delivery before falling back to HLS, because virtual tracks
+        // are delivered via SubtitleController URLs rather than master.m3u8 media playlists.
         if (deviceProfile?.SubtitleProfiles is { Length: > 0 } profiles)
         {
             var externalFormats = profiles
@@ -409,18 +544,28 @@ public partial class VirtualSubtitleService
             {
                 if (externalFormats.Contains(candidate, StringComparer.OrdinalIgnoreCase))
                 {
-                    return (SubtitleDeliveryMethod.External, candidate, MapFormatToCodec(candidate));
+                    return (SubtitleDeliveryMethod.External, candidate, MapFormatToCodec(candidate), 0);
                 }
             }
 
             if (profiles.Any(p => p.Method == SubtitleDeliveryMethod.Hls))
             {
-                return (SubtitleDeliveryMethod.Hls, "vtt", "vtt");
+                return (SubtitleDeliveryMethod.Hls, "vtt", "vtt", 0);
             }
         }
 
-        return (SubtitleDeliveryMethod.External, "srt", "subrip");
+        if (existingStreams.Any(s => s.Type == MediaStreamType.Subtitle && s.DeliveryMethod == SubtitleDeliveryMethod.Hls))
+        {
+            return (SubtitleDeliveryMethod.Hls, "vtt", "vtt", 0);
+        }
+
+        return (SubtitleDeliveryMethod.External, "srt", "subrip", 0);
     }
+
+    private static bool IsOtherPluginVirtualTrack(MediaStream stream) =>
+        !string.IsNullOrWhiteSpace(stream.Title)
+        && (stream.Title.Contains("OpenCC", StringComparison.OrdinalIgnoreCase)
+            || stream.Title.Contains("(LLM)", StringComparison.OrdinalIgnoreCase));
 
     private static string MapFormatToCodec(string format) => format.ToLowerInvariant() switch
     {
@@ -440,6 +585,6 @@ public partial class VirtualSubtitleService
         return fmt == "subrip" ? "srt" : fmt;
     }
 
-    [GeneratedRegex(@"/Stream\.([a-zA-Z0-9]+)(?:\?|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex CreateDeliveryUrlFormatRegex();
+    [GeneratedRegex(@"/Subtitles/\d+/(\d+)/Stream\.([a-zA-Z0-9]+)(?:\?|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CreateDeliveryUrlDetailsRegex();
 }

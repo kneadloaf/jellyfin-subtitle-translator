@@ -190,7 +190,7 @@ public class PipelineAndCoexistenceTests : IDisposable
     }
 
     [Fact]
-    public void VirtualSubtitleService_UsesReservedIndices10000PlusAndCoexistsWithOpenCc()
+    public void VirtualSubtitleService_UsesContiguousArrayAlignedIndicesMirrorsZeroTicksAndCoexistsWithOpenCc()
     {
         var store = new PluginDataStore(_tempDir, Path.Combine(_tempDir, "cache"), NullLogger<PluginDataStore>.Instance);
         var materializer = new SubtitleMaterializer(store, new PostNormalizerService());
@@ -199,40 +199,125 @@ public class PipelineAndCoexistenceTests : IDisposable
         var config = new PluginConfiguration();
         var hkProfile = config.TargetProfiles.First(p => p.Id == "zh-hk-written");
         var itemId = Guid.NewGuid();
+        var mediaSourceId = itemId.ToString("N");
 
         store.SaveIr(new CanonicalSubtitleIr
         {
             ItemId = itemId,
             TemplateKey = hkProfile.GetTemplateKey(),
             SeriesKey = "jf_item_test",
-            Cues = [new CanonicalSubtitleCue { Index = 1, StartMs = 0, EndMs = 2000, SourceText = "Hi", TokenizedText = "你好" }]
+            Cues = [new CanonicalSubtitleCue { Index = 1, StartMs = 2_073_797, EndMs = 2_075_382, SourceText = "Are you really Harry Potter?", TokenizedText = "你真的是哈利·波特？" }]
         });
 
         var svc = new VirtualSubtitleService(store, materializer, libMock.Object, NullLogger<VirtualSubtitleService>.Instance, () => config);
         var filter = new TranslatorPlaybackActionFilter(svc, NullLogger<TranslatorPlaybackActionFilter>.Instance);
-        Assert.Equal(100, filter.Order);
+        Assert.Equal(-100, filter.Order);
 
         var mediaSource = new MediaSourceInfo
         {
-            Id = itemId.ToString("N"),
+            Id = mediaSourceId,
             MediaStreams =
             [
-                new MediaStream { Type = MediaStreamType.Subtitle, Index = 3, Codec = "subrip", Language = "zh-CN" },
-                new MediaStream { Type = MediaStreamType.Subtitle, Index = 4, Codec = "subrip", Language = "zh-Hant", Title = "OpenCC" }
+                new MediaStream { Type = MediaStreamType.Video, Index = 0, Codec = "h264" },
+                new MediaStream { Type = MediaStreamType.Audio, Index = 1, Codec = "aac", Language = "eng" },
+                new MediaStream
+                {
+                    Type = MediaStreamType.Subtitle,
+                    Index = 2,
+                    Codec = "subrip",
+                    Language = "eng",
+                    DeliveryMethod = MediaBrowser.Model.Dlna.SubtitleDeliveryMethod.External,
+                    DeliveryUrl = $"/Videos/{itemId:D}/{mediaSourceId}/Subtitles/2/0/Stream.vtt?ApiKey=tok"
+                },
+                new MediaStream
+                {
+                    Type = MediaStreamType.Subtitle,
+                    Index = 3,
+                    Codec = "vtt",
+                    Language = "zh-Hant",
+                    Title = "繁體 OpenCC",
+                    DeliveryMethod = MediaBrowser.Model.Dlna.SubtitleDeliveryMethod.External,
+                    DeliveryUrl = $"/Videos/{mediaSourceId}/{mediaSourceId}/Subtitles/3/20689000000/Stream.vtt?ApiKey=tok"
+                }
             ]
         };
 
-        svc.InjectIntoMediaSource(mediaSource, itemId);
+        svc.InjectIntoMediaSource(mediaSource, itemId, accessToken: "tok");
 
-        var injected = mediaSource.MediaStreams.FirstOrDefault(s => s.Index >= SourceTrackSelector.VirtualIndexBase);
-        Assert.NotNull(injected);
-        Assert.Equal(10_000, injected!.Index);
+        // Contiguous index 4 matches array slot MediaStreams[4] so jellyfin-web / Jellyfin iOS lookup succeeds.
+        Assert.Equal(5, mediaSource.MediaStreams.Count);
+        var injected = mediaSource.MediaStreams[4];
+        Assert.Equal(4, injected.Index);
         Assert.Equal("繁體中文 (香港) (LLM)", injected.Title);
         Assert.False(injected.IsDefault);
+        // Must mirror real stream's /0/Stream.vtt (not OpenCC's buggy 20689000000 ticks) so resumed playback renders cues at real timestamps.
+        Assert.Equal($"/Videos/{mediaSourceId}/{mediaSourceId}/Subtitles/4/0/Stream.vtt?ApiKey=tok", injected.DeliveryUrl);
 
-        var response = svc.TryGetVirtualSubtitle(itemId, 10_000, "srt", 0, null, false, false);
-        Assert.NotNull(response);
-        Assert.Contains("你好", Encoding.UTF8.GetString(response!.Content));
+        // OpenCC index 3 must NOT be claimed by SubtitleTranslator; contiguous index 4 MUST be claimed.
+        Assert.False(svc.IsVirtualIndexForItem(itemId, 3, mediaSourceId));
+        Assert.True(svc.IsVirtualIndexForItem(itemId, 4, mediaSourceId));
+
+        // Stream.js at ticks=0 returns unescaped UTF-8 TrackEvents at the real 34m33s timestamp.
+        var jsResponse = svc.TryGetVirtualSubtitle(itemId, 4, "js", 0, null, false, false, mediaSourceId);
+        Assert.NotNull(jsResponse);
+        Assert.Equal("application/json", jsResponse!.ContentType);
+        var jsBody = Encoding.UTF8.GetString(jsResponse.Content);
+        Assert.Contains("你真的是哈利·波特？", jsBody);
+        Assert.Contains("\"StartPositionTicks\":20737970000", jsBody);
+
+        // Legacy 10000+ index fallback remains supported.
+        var legacyResponse = svc.TryGetVirtualSubtitle(itemId, 10_000, "srt", 0, null, false, false, mediaSourceId);
+        Assert.NotNull(legacyResponse);
+        Assert.Contains("你真的是哈利·波特？", Encoding.UTF8.GetString(legacyResponse!.Content));
+    }
+
+    [Fact]
+    public void VirtualSubtitleService_PrefersExternalVttOverSrtAndHlsWhenDeviceProfileSupportsExternal()
+    {
+        var store = new PluginDataStore(_tempDir, Path.Combine(_tempDir, "cache"), NullLogger<PluginDataStore>.Instance);
+        var materializer = new SubtitleMaterializer(store, new PostNormalizerService());
+        var libMock = new Mock<ILibraryManager>();
+
+        var config = new PluginConfiguration();
+        var hkProfile = config.TargetProfiles.First(p => p.Id == "zh-hk-written");
+        var itemId = Guid.NewGuid();
+        var mediaSourceId = itemId.ToString("N");
+
+        store.SaveIr(new CanonicalSubtitleIr
+        {
+            ItemId = itemId,
+            TemplateKey = hkProfile.GetTemplateKey(),
+            SeriesKey = "jf_item_ios",
+            Cues = [new CanonicalSubtitleCue { Index = 1, StartMs = 1000, EndMs = 3000, SourceText = "Hello", TokenizedText = "你好" }]
+        });
+
+        var svc = new VirtualSubtitleService(store, materializer, libMock.Object, NullLogger<VirtualSubtitleService>.Instance, () => config);
+        var deviceProfile = new MediaBrowser.Model.Dlna.DeviceProfile
+        {
+            SubtitleProfiles =
+            [
+                new MediaBrowser.Model.Dlna.SubtitleProfile { Format = "srt", Method = MediaBrowser.Model.Dlna.SubtitleDeliveryMethod.External },
+                new MediaBrowser.Model.Dlna.SubtitleProfile { Format = "vtt", Method = MediaBrowser.Model.Dlna.SubtitleDeliveryMethod.External },
+                new MediaBrowser.Model.Dlna.SubtitleProfile { Format = "vtt", Method = MediaBrowser.Model.Dlna.SubtitleDeliveryMethod.Hls }
+            ]
+        };
+
+        var mediaSource = new MediaSourceInfo
+        {
+            Id = mediaSourceId,
+            MediaStreams =
+            [
+                new MediaStream { Type = MediaStreamType.Video, Index = 0, Codec = "h264" },
+                new MediaStream { Type = MediaStreamType.Subtitle, Index = 1, Codec = "subrip", DeliveryMethod = MediaBrowser.Model.Dlna.SubtitleDeliveryMethod.Hls }
+            ]
+        };
+
+        svc.InjectIntoMediaSource(mediaSource, itemId, deviceProfile, accessToken: "tok");
+
+        var injected = mediaSource.MediaStreams[2];
+        Assert.Equal(2, injected.Index);
+        Assert.Equal(MediaBrowser.Model.Dlna.SubtitleDeliveryMethod.External, injected.DeliveryMethod);
+        Assert.Equal($"/Videos/{mediaSourceId}/{mediaSourceId}/Subtitles/2/0/Stream.vtt?ApiKey=tok", injected.DeliveryUrl);
     }
 
     [Fact]

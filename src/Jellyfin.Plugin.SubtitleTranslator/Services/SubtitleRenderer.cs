@@ -242,6 +242,11 @@ public static partial class SubtitleRenderer
         return sb.ToString();
     }
 
+    private static readonly JsonSerializerOptions JsonSubtitleOptions = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private static string RenderJson(List<(long StartMs, long EndMs, string Text, bool HasItalics, bool TopAligned, string? VttSettings)> cues)
     {
         var trackEvents = cues.Select((c, idx) => new
@@ -252,7 +257,7 @@ public static partial class SubtitleRenderer
             EndPositionTicks = c.EndMs * 10_000L
         });
 
-        return JsonSerializer.Serialize(new { TrackEvents = trackEvents });
+        return JsonSerializer.Serialize(new { TrackEvents = trackEvents }, JsonSubtitleOptions);
     }
 
     private static string FormatSrtTime(long totalMs)
