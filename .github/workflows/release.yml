@@ -1,0 +1,144 @@
+name: Release Jellyfin Plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "4-part plugin version (e.g. 1.0.10.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            RAW="${{ inputs.version }}"
+          else
+            RAW="${GITHUB_REF_NAME#v}"
+          fi
+          # Normalize 3-part semver to 4-part Jellyfin version
+          if [[ "$RAW" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="${RAW}.0"
+          else
+            VERSION="$RAW"
+          fi
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore, build, and test
+        run: |
+          dotnet restore Jellyfin.Plugin.SubtitleTranslator.sln
+          dotnet build Jellyfin.Plugin.SubtitleTranslator.sln -c Release \
+            -p:Version=${{ steps.ver.outputs.version }} \
+            -p:AssemblyVersion=${{ steps.ver.outputs.version }} \
+            -p:FileVersion=${{ steps.ver.outputs.version }}
+          dotnet test Jellyfin.Plugin.SubtitleTranslator.sln -c Release --no-build
+
+      - name: Package plugin zip and compute MD5 checksum
+        id: pkg
+        shell: bash
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          ZIP_NAME="jellyfin-subtitle-translator_${VERSION}.zip"
+          OUT_DIR="src/Jellyfin.Plugin.SubtitleTranslator/bin/Release/net10.0"
+          mkdir -p dist
+          zip -j "dist/${ZIP_NAME}" \
+            "${OUT_DIR}/Jellyfin.Plugin.SubtitleTranslator.dll" \
+            "${OUT_DIR}/OpenccNetLib.dll" \
+            "${OUT_DIR}/ZstdSharp.dll"
+          CHECKSUM="$(md5sum "dist/${ZIP_NAME}" | awk '{print $1}')"
+          TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
+          echo "timestamp=${TIMESTAMP}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          ZIP_PATH="dist/${{ steps.pkg.outputs.zip_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP_PATH" --clobber
+          else
+            gh release create "$TAG" "$ZIP_PATH" \
+              --title "Context-Aware Subtitle Translator ${{ steps.ver.outputs.version }}" \
+              --generate-notes
+          fi
+
+      - name: Update manifest.json on master
+        shell: bash
+        run: |
+          python3 - << 'PY'
+          import json, os
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          version = "${{ steps.ver.outputs.version }}"
+          tag = "${{ steps.ver.outputs.tag }}"
+          zip_name = "${{ steps.pkg.outputs.zip_name }}"
+          checksum = "${{ steps.pkg.outputs.checksum }}"
+          timestamp = "${{ steps.pkg.outputs.timestamp }}"
+
+          source_url = f"https://github.com/{repo}/releases/download/{tag}/{zip_name}"
+          manifest_path = "manifest.json"
+          if os.path.exists(manifest_path):
+              manifest = json.load(open(manifest_path, encoding="utf-8"))
+          else:
+              manifest = [{
+                  "guid": "f4a2c8e1-7b39-4d56-9a14-6e8b2c7f3d90",
+                  "name": "Context-Aware Subtitle Translator",
+                  "description": "Translates subtitles with drama-level context, SDH cue awareness, per-series glossaries, and canonical tokenized templates exposed as virtual subtitle tracks across all Jellyfin clients.",
+                  "overview": "Dialect- and language-agnostic context-aware LLM subtitle translator for Jellyfin.",
+                  "owner": repo.split("/")[0],
+                  "category": "Subtitles",
+                  "versions": []
+              }]
+
+          entry = {
+              "version": version,
+              "changelog": f"Release {version}. See GitHub Release {tag} for full notes.",
+              "targetAbi": "12.1.0.0",
+              "sourceUrl": source_url,
+              "checksum": checksum,
+              "timestamp": timestamp
+          }
+          versions = [v for v in manifest[0].get("versions", []) if v.get("version") != version]
+          versions.insert(0, entry)
+          manifest[0]["versions"] = versions
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin master
+          git checkout master
+          git add manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update manifest.json for ${VERSION:-${{ steps.ver.outputs.version }}}"
+            git push origin master
+          fi

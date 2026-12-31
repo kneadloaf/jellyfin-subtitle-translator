@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "f4a2c8e1-7b39-4d56-9a14-6e8b2c7f3d90",
+    "name": "Context-Aware Subtitle Translator",
+    "description": "Translates subtitles with drama-level context, SDH cue awareness, per-series glossaries, and canonical tokenized templates exposed as virtual subtitle tracks across all Jellyfin clients.",
+    "overview": "Dialect- and language-agnostic context-aware LLM subtitle translator for Jellyfin.",
+    "owner": "kneadloaf",
+    "category": "Subtitles",
+    "versions": []
+  }
+]

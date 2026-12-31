@@ -1,0 +1,3164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Context-Aware Subtitle Translator</title>
+</head>
+<body>
+    <div id="SubtitleTranslatorConfigPage"
+         data-role="page"
+         class="page type-interior pluginConfigurationPage"
+         data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <style>
+            #SubtitleTranslatorConfigPage {
+                --st-border: rgba(128, 128, 128, 0.30);
+                --st-surface: rgba(128, 128, 128, 0.08);
+                --st-surface-strong: rgba(128, 128, 128, 0.14);
+                --st-input-bg: rgba(128, 128, 128, 0.05);
+                --st-modal-bg: #181a1f;
+                --st-modal-fg: #f3f4f6;
+                --st-accent: #00a4dc;
+                --st-accent-text: #ffffff;
+                --st-ok: #1f9d55;
+                --st-ok-bg: rgba(31, 157, 85, 0.16);
+                --st-warn: #d97706;
+                --st-warn-bg: rgba(217, 119, 6, 0.18);
+                --st-err: #dc2626;
+                --st-err-bg: rgba(220, 38, 38, 0.16);
+                --st-muted: rgba(128, 128, 128, 0.85);
+            }
+
+            #SubtitleTranslatorConfigPage.st-theme-light {
+                --st-modal-bg: #ffffff;
+                --st-modal-fg: #111827;
+            }
+
+            #SubtitleTranslatorConfigPage .st-wrap {
+                max-width: 900px;
+                width: 100%;
+                margin: 0 auto;
+                padding: 8px 12px calc(28px + env(safe-area-inset-bottom, 0px));
+                box-sizing: border-box;
+                overflow-x: hidden;
+            }
+
+            #SubtitleTranslatorConfigPage .st-header {
+                margin-bottom: 12px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-header h2 {
+                margin: 0 0 6px;
+                font-size: 22px;
+                line-height: 1.25;
+                word-break: break-word;
+            }
+
+            #SubtitleTranslatorConfigPage .st-subtitle {
+                margin: 0;
+                font-size: 14px;
+                opacity: 0.82;
+                line-height: 1.45;
+            }
+
+            #SubtitleTranslatorConfigPage .st-status-strip {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin: 12px 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-pill {
+                display: inline-flex;
+                align-items: center;
+                padding: 5px 11px;
+                border-radius: 999px;
+                font-size: 13px;
+                font-weight: 600;
+                border: 1px solid var(--st-border);
+                background: var(--st-surface);
+                line-height: 1.2;
+                max-width: 100%;
+                box-sizing: border-box;
+            }
+
+            #SubtitleTranslatorConfigPage .st-pill-ok {
+                background: var(--st-ok-bg);
+                color: var(--st-ok);
+                border-color: rgba(31, 157, 85, 0.45);
+            }
+
+            #SubtitleTranslatorConfigPage .st-pill-warn {
+                background: var(--st-warn-bg);
+                color: var(--st-warn);
+                border-color: rgba(217, 119, 6, 0.45);
+            }
+
+            #SubtitleTranslatorConfigPage .st-pill-err {
+                background: var(--st-err-bg);
+                color: var(--st-err);
+                border-color: rgba(220, 38, 38, 0.45);
+            }
+
+            /* Single-line horizontally scrollable strips (tabs & filter chips) with right-edge fade */
+            #SubtitleTranslatorConfigPage .st-tabs-outer,
+            #SubtitleTranslatorConfigPage .st-scroll-strip-outer {
+                position: relative;
+                margin: 10px 0 14px;
+                max-width: 100%;
+            }
+
+            #SubtitleTranslatorConfigPage .st-tabs-outer::after,
+            #SubtitleTranslatorConfigPage .st-scroll-strip-outer::after {
+                content: "";
+                position: absolute;
+                top: 0;
+                right: 0;
+                bottom: 0;
+                width: 28px;
+                pointer-events: none;
+                background: linear-gradient(to right, transparent, var(--st-surface-strong));
+                border-radius: 0 8px 8px 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-tabs,
+            #SubtitleTranslatorConfigPage .st-scroll-strip {
+                display: flex;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                gap: 8px;
+                padding: 4px 28px 6px 2px;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: thin;
+            }
+
+            #SubtitleTranslatorConfigPage .st-tab-btn,
+            #SubtitleTranslatorConfigPage .st-filter-chip {
+                flex: 0 0 auto;
+                min-height: 44px;
+                min-width: 44px;
+                padding: 10px 14px;
+                border-radius: 10px;
+                border: 1px solid var(--st-border);
+                background: var(--st-surface);
+                color: inherit;
+                font-size: 15px;
+                font-weight: 600;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: transform 0.1s ease, background-color 0.15s ease;
+            }
+
+            #SubtitleTranslatorConfigPage .st-filter-chip {
+                border-radius: 999px;
+                font-size: 14px;
+                padding: 8px 14px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-tab-btn:active,
+            #SubtitleTranslatorConfigPage .st-filter-chip:active {
+                transform: scale(0.98);
+            }
+
+            #SubtitleTranslatorConfigPage .st-tab-btn[aria-selected="true"],
+            #SubtitleTranslatorConfigPage .st-filter-chip[aria-pressed="true"] {
+                background: var(--st-accent);
+                color: var(--st-accent-text);
+                border-color: var(--st-accent);
+            }
+
+            #SubtitleTranslatorConfigPage .st-panel {
+                display: none;
+            }
+
+            #SubtitleTranslatorConfigPage .st-panel.is-active {
+                display: block;
+            }
+
+            #SubtitleTranslatorConfigPage .st-card {
+                border: 1px solid var(--st-border);
+                border-radius: 12px;
+                padding: 14px;
+                margin-bottom: 14px;
+                background: var(--st-surface);
+                box-sizing: border-box;
+            }
+
+            #SubtitleTranslatorConfigPage .st-card h3 {
+                margin: 0 0 10px;
+                font-size: 17px;
+                line-height: 1.3;
+            }
+
+            #SubtitleTranslatorConfigPage .st-field {
+                margin-bottom: 12px;
+                min-width: 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-field-head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                margin-bottom: 5px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-field label {
+                display: block;
+                font-size: 14px;
+                font-weight: 600;
+                margin-bottom: 5px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-field-head label {
+                margin-bottom: 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-help {
+                font-size: 13px;
+                opacity: 0.78;
+                margin-top: 4px;
+                line-height: 1.45;
+                word-break: break-word;
+            }
+
+            /* 16px font on all inputs prevents iOS Safari zoom */
+            #SubtitleTranslatorConfigPage input[type="text"],
+            #SubtitleTranslatorConfigPage input[type="password"],
+            #SubtitleTranslatorConfigPage input[type="number"],
+            #SubtitleTranslatorConfigPage input[type="url"],
+            #SubtitleTranslatorConfigPage input[type="search"],
+            #SubtitleTranslatorConfigPage select,
+            #SubtitleTranslatorConfigPage textarea {
+                font-size: 16px !important;
+                width: 100%;
+                min-height: 44px;
+                padding: 9px 11px;
+                border-radius: 8px;
+                border: 1px solid var(--st-border);
+                background: var(--st-input-bg);
+                color: inherit;
+                box-sizing: border-box;
+                font-family: inherit;
+                max-width: 100%;
+            }
+
+            #SubtitleTranslatorConfigPage select option {
+                background: var(--st-modal-bg);
+                color: var(--st-modal-fg);
+            }
+
+            #SubtitleTranslatorConfigPage textarea {
+                min-height: 120px;
+                line-height: 1.5;
+                resize: vertical;
+            }
+
+            #SubtitleTranslatorConfigPage textarea.st-textarea-lg {
+                min-height: 200px;
+                line-height: 1.55;
+            }
+
+            #SubtitleTranslatorConfigPage .st-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+
+            @media (min-width: 640px) {
+                #SubtitleTranslatorConfigPage .st-grid-2 {
+                    grid-template-columns: 1fr 1fr;
+                }
+                #SubtitleTranslatorConfigPage .st-grid-3 {
+                    grid-template-columns: 1fr 1fr 1fr;
+                }
+            }
+
+            #SubtitleTranslatorConfigPage .st-row-inline {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                align-items: center;
+            }
+
+            #SubtitleTranslatorConfigPage .st-row-inline > .st-grow {
+                flex: 1 1 160px;
+                min-width: 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-custom-input {
+                margin-top: 6px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-check-row {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                min-height: 44px;
+                cursor: pointer;
+                padding: 4px 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-check-row input[type="checkbox"] {
+                width: 22px;
+                height: 22px;
+                flex: 0 0 auto;
+                margin: 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 12px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 44px;
+                min-width: 44px;
+                padding: 10px 15px;
+                border-radius: 9px;
+                border: 1px solid var(--st-border);
+                background: var(--st-surface-strong);
+                color: inherit;
+                font-size: 15px;
+                font-weight: 600;
+                cursor: pointer;
+                box-sizing: border-box;
+                transition: transform 0.1s ease, opacity 0.15s ease;
+                white-space: nowrap;
+            }
+
+            #SubtitleTranslatorConfigPage .st-btn-sm {
+                padding: 8px 12px;
+                font-size: 14px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-btn:active {
+                transform: scale(0.98);
+            }
+
+            #SubtitleTranslatorConfigPage .st-btn-primary {
+                background: var(--st-accent);
+                border-color: var(--st-accent);
+                color: var(--st-accent-text);
+            }
+
+            #SubtitleTranslatorConfigPage .st-btn-danger {
+                background: var(--st-err-bg);
+                border-color: rgba(220, 38, 38, 0.45);
+                color: var(--st-err);
+            }
+
+            #SubtitleTranslatorConfigPage .st-feedback {
+                margin-top: 10px;
+                padding: 10px 12px;
+                border-radius: 8px;
+                font-size: 14px;
+                line-height: 1.4;
+                display: none;
+                word-break: break-word;
+            }
+
+            #SubtitleTranslatorConfigPage .st-feedback.is-visible {
+                display: block;
+            }
+
+            #SubtitleTranslatorConfigPage .st-feedback.ok {
+                background: var(--st-ok-bg);
+                color: var(--st-ok);
+                border: 1px solid rgba(31, 157, 85, 0.4);
+            }
+
+            #SubtitleTranslatorConfigPage .st-feedback.err {
+                background: var(--st-err-bg);
+                color: var(--st-err);
+                border: 1px solid rgba(220, 38, 38, 0.4);
+            }
+
+            #SubtitleTranslatorConfigPage .st-list-item {
+                border: 1px solid var(--st-border);
+                border-radius: 10px;
+                padding: 12px;
+                margin-bottom: 10px;
+                background: rgba(128, 128, 128, 0.04);
+                box-sizing: border-box;
+                word-break: break-word;
+            }
+
+            #SubtitleTranslatorConfigPage .st-item-head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 6px;
+            }
+
+            /* Interactive chip list for languages, tags, and term matches */
+            #SubtitleTranslatorConfigPage .st-chip-list {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-bottom: 8px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                min-height: 44px;
+                padding: 0 6px 0 12px;
+                border-radius: 999px;
+                border: 1px solid var(--st-border);
+                background: var(--st-surface-strong);
+                font-size: 14px;
+                font-weight: 600;
+                box-sizing: border-box;
+                max-width: 100%;
+            }
+
+            #SubtitleTranslatorConfigPage .st-chip-x {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 36px;
+                min-height: 36px;
+                border-radius: 999px;
+                border: none;
+                background: transparent;
+                color: inherit;
+                font-size: 18px;
+                line-height: 1;
+                cursor: pointer;
+                padding: 0;
+            }
+
+            /* Structured multi-row editors (locale -> value, alias -> locale -> value) */
+            #SubtitleTranslatorConfigPage .st-sublist {
+                border: 1px solid var(--st-border);
+                border-radius: 10px;
+                padding: 10px;
+                background: rgba(128, 128, 128, 0.03);
+                margin-bottom: 10px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-sublist-title {
+                font-size: 14px;
+                font-weight: 600;
+                margin: 0 0 8px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-kv-row {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 8px;
+                padding: 8px;
+                border-radius: 8px;
+                border: 1px solid var(--st-border);
+                background: var(--st-surface);
+                margin-bottom: 8px;
+            }
+
+            @media (min-width: 640px) {
+                #SubtitleTranslatorConfigPage .st-kv-row-2 {
+                    grid-template-columns: minmax(150px, 190px) 1fr auto;
+                    align-items: center;
+                }
+                #SubtitleTranslatorConfigPage .st-kv-row-3 {
+                    grid-template-columns: minmax(130px, 1fr) minmax(140px, 170px) minmax(130px, 1fr) auto;
+                    align-items: center;
+                }
+            }
+
+            /* Collapsible profile / entity cards */
+            #SubtitleTranslatorConfigPage details.st-entity-card,
+            #SubtitleTranslatorConfigPage details.st-advanced {
+                margin-bottom: 10px;
+                border: 1px solid var(--st-border);
+                border-radius: 10px;
+                background: rgba(128, 128, 128, 0.04);
+                overflow: hidden;
+            }
+
+            #SubtitleTranslatorConfigPage details.st-advanced {
+                margin-top: 10px;
+                margin-bottom: 0;
+            }
+
+            #SubtitleTranslatorConfigPage details.st-entity-card > summary,
+            #SubtitleTranslatorConfigPage details.st-advanced > summary {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                min-height: 48px;
+                padding: 10px 12px;
+                font-size: 15px;
+                font-weight: 600;
+                cursor: pointer;
+                list-style: none;
+                box-sizing: border-box;
+            }
+
+            #SubtitleTranslatorConfigPage details.st-entity-card > summary::-webkit-details-marker,
+            #SubtitleTranslatorConfigPage details.st-advanced > summary::-webkit-details-marker {
+                display: none;
+            }
+
+            #SubtitleTranslatorConfigPage .st-entity-head-left {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                min-width: 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-select-wrap {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 44px;
+                min-height: 44px;
+                margin: -8px 0 -8px -8px;
+                cursor: pointer;
+                flex: 0 0 auto;
+            }
+
+            #SubtitleTranslatorConfigPage .st-select-wrap input[type="checkbox"] {
+                width: 22px;
+                height: 22px;
+                margin: 0;
+                cursor: pointer;
+            }
+
+            #SubtitleTranslatorConfigPage .st-bulk-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 8px;
+                margin: 0 0 10px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-summary-meta {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                font-size: 13px;
+                font-weight: 500;
+                opacity: 0.88;
+            }
+
+            #SubtitleTranslatorConfigPage .st-entity-body,
+            #SubtitleTranslatorConfigPage .st-advanced-body {
+                padding: 12px;
+                border-top: 1px solid var(--st-border);
+            }
+
+            #SubtitleTranslatorConfigPage .st-progress-track {
+                width: 100%;
+                height: 8px;
+                border-radius: 999px;
+                background: var(--st-border);
+                overflow: hidden;
+                margin: 8px 0;
+            }
+
+            #SubtitleTranslatorConfigPage .st-progress-fill {
+                height: 100%;
+                background: var(--st-accent);
+                transition: width 0.2s ease;
+            }
+
+            #SubtitleTranslatorConfigPage .st-empty,
+            #SubtitleTranslatorConfigPage .st-loading {
+                padding: 16px;
+                text-align: center;
+                border: 1px dashed var(--st-border);
+                border-radius: 10px;
+                font-size: 14px;
+                opacity: 0.85;
+            }
+
+            #SubtitleTranslatorConfigPage .st-cue-pair {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 8px;
+                margin-top: 6px;
+            }
+
+            @media (min-width: 640px) {
+                #SubtitleTranslatorConfigPage .st-cue-pair {
+                    grid-template-columns: 1fr 1fr;
+                    gap: 12px;
+                }
+            }
+
+            #SubtitleTranslatorConfigPage .st-cue-box {
+                padding: 9px 11px;
+                border-radius: 8px;
+                background: var(--st-surface);
+                font-size: 14px;
+                line-height: 1.45;
+                white-space: pre-wrap;
+                word-break: break-word;
+            }
+
+            #SubtitleTranslatorConfigPage .st-code-block {
+                padding: 10px;
+                border-radius: 8px;
+                background: var(--st-surface);
+                border: 1px solid var(--st-border);
+                font-size: 13px;
+                line-height: 1.5;
+                white-space: pre-wrap;
+                word-break: break-word;
+                margin: 6px 0 10px;
+            }
+
+            /* Fullscreen comfortable text editor modal (safe-area aware) */
+            #SubtitleTranslatorConfigPage .st-modal-backdrop {
+                position: fixed;
+                inset: 0;
+                z-index: 9999;
+                background: rgba(0, 0, 0, 0.65);
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+                box-sizing: border-box;
+            }
+
+            #SubtitleTranslatorConfigPage .st-modal-backdrop.is-open {
+                display: flex;
+            }
+
+            #SubtitleTranslatorConfigPage .st-modal {
+                width: 100%;
+                max-width: 780px;
+                max-height: 90vh;
+                display: flex;
+                flex-direction: column;
+                border-radius: 14px;
+                border: 1px solid var(--st-border);
+                background: var(--st-modal-bg);
+                color: var(--st-modal-fg);
+                padding: 14px;
+                box-sizing: border-box;
+                gap: 10px;
+            }
+
+            #SubtitleTranslatorConfigPage .st-modal textarea {
+                flex: 1 1 auto;
+                min-height: 48vh;
+                max-height: 62vh;
+                line-height: 1.55;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                #SubtitleTranslatorConfigPage * {
+                    transition: none !important;
+                }
+            }
+        </style>
+
+        <div data-role="content">
+            <div class="content-primary st-wrap">
+                <div class="st-header">
+                    <h2>Context-Aware Subtitle Translator</h2>
+                    <p class="st-subtitle">
+                        Drama-context LLM subtitle translation with per-series glossaries and live virtual tracks across all Jellyfin clients.
+                    </p>
+                    <div id="stStatusStrip" class="st-status-strip" aria-live="polite">
+                        <span class="st-pill">Loading status…</span>
+                    </div>
+                </div>
+
+                <div class="st-tabs-outer">
+                    <div class="st-tabs" role="tablist" aria-label="Subtitle translator sections">
+                        <button type="button" class="st-tab-btn" role="tab" data-tab="settings" aria-selected="true">Settings</button>
+                        <button type="button" class="st-tab-btn" role="tab" data-tab="profiles" aria-selected="false">Profiles &amp; terms</button>
+                        <button type="button" class="st-tab-btn" role="tab" data-tab="queue" aria-selected="false">Queue &amp; translate</button>
+                        <button type="button" class="st-tab-btn" role="tab" data-tab="glossaries" aria-selected="false">Glossaries &amp; preview</button>
+                    </div>
+                </div>
+
+                <div id="stGlobalFeedback" class="st-feedback" role="status" aria-live="polite"></div>
+
+                <!-- TAB 1: SETTINGS -->
+                <section id="st-panel-settings" class="st-panel is-active" role="tabpanel">
+                    <form id="stSettingsForm">
+                        <div class="st-card">
+                            <h3>General &amp; virtual tracks</h3>
+                            <label class="st-check-row">
+                                <input id="stEnabled" type="checkbox" />
+                                <span>Enable virtual translated subtitle tracks and background worker</span>
+                            </label>
+                            <div class="st-grid st-grid-2">
+                                <div class="st-field">
+                                    <label for="stTrackLabelSelect">Virtual track label style</label>
+                                    <select id="stTrackLabelSelect">
+                                        <option value="{DisplayName} (LLM)">{DisplayName} (LLM)</option>
+                                        <option value="{DisplayName} (AI)">{DisplayName} (AI)</option>
+                                        <option value="{DisplayName} (Translated)">{DisplayName} (Translated)</option>
+                                        <option value="{DisplayName}">{DisplayName} (clean)</option>
+                                        <option value="__custom__">Custom template…</option>
+                                    </select>
+                                    <input id="stTrackLabelCustom" type="text" class="st-custom-input" style="display:none;" placeholder="{DisplayName} (LLM)" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="stSourceMode">Source subtitle track priority</label>
+                                    <select id="stSourceMode">
+                                        <option value="OriginalAudioFirst">Original audio language first, then fallback list</option>
+                                        <option value="FixedPriorityList">Fixed global language priority list</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="st-field">
+                                <label>Fallback source languages (priority order)</label>
+                                <div id="stSourceLangsChips" class="st-chip-list"></div>
+                                <div class="st-row-inline">
+                                    <select id="stSourceLangAddSelect" class="st-grow" aria-label="Choose source language to add"></select>
+                                    <button type="button" id="stSourceLangAddBtn" class="st-btn">Add language</button>
+                                </div>
+                            </div>
+                            <label class="st-check-row">
+                                <input id="stPreferSdh" type="checkbox" />
+                                <span>Prefer Closed Captions / SDH tracks as input for speaker &amp; emotion context</span>
+                            </label>
+                            <label class="st-check-row">
+                                <input id="stPreferDefault" type="checkbox" />
+                                <span>Prefer translated virtual track as default in players</span>
+                            </label>
+                            <label class="st-check-row">
+                                <input id="stDiskCache" type="checkbox" />
+                                <span>Cache materialized subtitle files on disk (auto-pruned)</span>
+                            </label>
+                        </div>
+
+                        <div class="st-card">
+                            <h3>LLM endpoint &amp; models</h3>
+                            <div class="st-grid st-grid-2">
+                                <div class="st-field">
+                                    <label for="stProviderPreset">Provider preset</label>
+                                    <select id="stProviderPreset">
+                                        <option value="custom">Custom / keep current URL</option>
+                                        <option value="https://api.z.ai/api/coding/paas/v4">Z.ai GLM Coding Plan</option>
+                                        <option value="https://api.z.ai/api/paas/v4">Z.ai GLM Standard API</option>
+                                        <option value="https://api.openai.com/v1">OpenAI</option>
+                                        <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+                                        <option value="http://localhost:11434/v1">Ollama (local)</option>
+                                        <option value="http://localhost:1234/v1">LM Studio (local)</option>
+                                    </select>
+                                </div>
+                                <div class="st-field">
+                                    <label for="stLlmBaseUrl">Base URL (Pass 2 / default)</label>
+                                    <input id="stLlmBaseUrl" type="url" placeholder="https://api.z.ai/api/coding/paas/v4" />
+                                </div>
+                            </div>
+                            <div class="st-grid st-grid-2">
+                                <div class="st-field">
+                                    <label for="stLlmApiKey">API key (optional for local models)</label>
+                                    <input id="stLlmApiKey" type="password" autocomplete="off" placeholder="sk-... or leave blank" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="stLlmTimeout">Request timeout (seconds)</label>
+                                    <input id="stLlmTimeout" type="number" min="15" max="900" />
+                                </div>
+                            </div>
+                            <div class="st-grid st-grid-2">
+                                <div class="st-field">
+                                    <label for="stLlmModelSelect">Pass 2 model (scene translation)</label>
+                                    <select id="stLlmModelSelect"></select>
+                                    <input id="stLlmModelCustom" type="text" class="st-custom-input" style="display:none;" placeholder="Type custom model ID…" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="stPass1ModelSelect">Pass 1 model (Story Bible &amp; glossary)</label>
+                                    <select id="stPass1ModelSelect"></select>
+                                    <input id="stPass1ModelCustom" type="text" class="st-custom-input" style="display:none;" placeholder="Type custom Pass 1 model ID…" />
+                                </div>
+                            </div>
+                            <div class="st-grid st-grid-2">
+                                <div class="st-field">
+                                    <label for="stPass1Thinking">Pass 1 thinking level</label>
+                                    <select id="stPass1Thinking">
+                                        <option value="">Provider default</option>
+                                        <option value="off">Off (disabled)</option>
+                                        <option value="minimal">Minimal</option>
+                                        <option value="low">Low</option>
+                                        <option value="medium">Medium (recommended)</option>
+                                        <option value="high">High</option>
+                                        <option value="max">Max</option>
+                                    </select>
+                                </div>
+                                <div class="st-field">
+                                    <label for="stPass2Thinking">Pass 2 thinking level</label>
+                                    <select id="stPass2Thinking">
+                                        <option value="">Provider default</option>
+                                        <option value="off">Off (disabled)</option>
+                                        <option value="minimal">Minimal</option>
+                                        <option value="low">Low</option>
+                                        <option value="medium">Medium (recommended)</option>
+                                        <option value="high">High</option>
+                                        <option value="max">Max</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="st-actions">
+                                <button type="button" id="stFetchModelsBtn" class="st-btn">Fetch models from endpoint</button>
+                                <button type="button" id="stTestLlmBtn" class="st-btn">Test LLM connection</button>
+                                <button type="button" id="stResetUsageBtn" class="st-btn">Reset token counter</button>
+                            </div>
+                            <div id="stLlmTestFeedback" class="st-feedback" role="status" aria-live="polite"></div>
+
+                            <details class="st-advanced">
+                                <summary>
+                                    <span>Split Pass 1 endpoint, temperature &amp; debug logging</span>
+                                    <span class="st-pill">Optional</span>
+                                </summary>
+                                <div class="st-advanced-body">
+                                    <div class="st-grid st-grid-2">
+                                        <div class="st-field">
+                                            <label for="stPass1BaseUrl">Pass 1 separate Base URL</label>
+                                            <input id="stPass1BaseUrl" type="url" placeholder="Leave blank to reuse main URL" />
+                                        </div>
+                                        <div class="st-field">
+                                            <label for="stPass1ApiKey">Pass 1 separate API key</label>
+                                            <input id="stPass1ApiKey" type="password" autocomplete="off" placeholder="Leave blank to reuse main key" />
+                                        </div>
+                                    </div>
+                                    <div class="st-grid st-grid-3">
+                                        <div class="st-field">
+                                            <label for="stTemperature">Temperature (0–1.5)</label>
+                                            <input id="stTemperature" type="number" step="0.05" min="0" max="1.5" />
+                                        </div>
+                                        <div class="st-field">
+                                            <label for="stWindowSize">Scene window size (cues)</label>
+                                            <input id="stWindowSize" type="number" min="20" max="80" />
+                                        </div>
+                                        <div class="st-field">
+                                            <label for="stOverlap">Context overlap (cues)</label>
+                                            <input id="stOverlap" type="number" min="0" max="15" />
+                                        </div>
+                                    </div>
+                                    <div class="st-grid st-grid-2">
+                                        <label class="st-check-row">
+                                            <input id="stEnableLlmDebugLog" type="checkbox" />
+                                            <span>Log verbatim LLM transcripts daily for debugging</span>
+                                        </label>
+                                        <div class="st-field">
+                                            <label for="stLlmDebugRetention">Debug log retention (days, 1–30)</label>
+                                            <input id="stLlmDebugRetention" type="number" min="1" max="30" />
+                                        </div>
+                                    </div>
+                                    <div class="st-help">
+                                        Saves daily-rotated JSONL under Jellyfin's cache folder (<code>subtitle-translator/llm-debug/</code>). API keys are never logged.
+                                    </div>
+                                </div>
+                            </details>
+                        </div>
+
+                        <div class="st-card">
+                            <h3>Context budgets &amp; system prompts (global defaults)</h3>
+                            <p class="st-help">
+                                Leave prompt boxes blank to use built-in defaults. Placeholders <code>{Locale}</code>, <code>{Register}</code>, <code>{NamingPolicy}</code>, and <code>{StyleNotes}</code> expand automatically.
+                            </p>
+                            <div class="st-grid st-grid-3">
+                                <div class="st-field">
+                                    <label for="stPass1SampleLines">Pass 1 sampled lines (20–500)</label>
+                                    <input id="stPass1SampleLines" type="number" min="20" max="500" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="stPass1GlossaryCap">Pass 1 glossary cap (10–200)</label>
+                                    <input id="stPass1GlossaryCap" type="number" min="10" max="200" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="stPass2GlossaryCap">Pass 2 glossary cap (10–150)</label>
+                                    <input id="stPass2GlossaryCap" type="number" min="10" max="150" />
+                                </div>
+                            </div>
+                            <div class="st-field">
+                                <div class="st-field-head">
+                                    <label for="stPass1Prompt">Pass 1 system prompt override</label>
+                                    <button type="button" class="st-btn st-btn-sm st-expand-btn" data-target="#stPass1Prompt" data-title="Pass 1 system prompt override">Expand editor</button>
+                                </div>
+                                <textarea id="stPass1Prompt" class="st-textarea-lg" placeholder="Leave blank to inherit built-in Pass 1 prompt…"></textarea>
+                                <div class="st-actions">
+                                    <button type="button" id="stCopyPass1DefaultBtn" class="st-btn st-btn-sm">Copy built-in default</button>
+                                    <button type="button" id="stResetPass1DefaultBtn" class="st-btn st-btn-sm">Use built-in</button>
+                                </div>
+                            </div>
+                            <div class="st-field">
+                                <div class="st-field-head">
+                                    <label for="stPass2Prompt">Pass 2 system prompt override</label>
+                                    <button type="button" class="st-btn st-btn-sm st-expand-btn" data-target="#stPass2Prompt" data-title="Pass 2 system prompt override">Expand editor</button>
+                                </div>
+                                <textarea id="stPass2Prompt" class="st-textarea-lg" placeholder="Leave blank to inherit built-in Pass 2 prompt…"></textarea>
+                                <div class="st-actions">
+                                    <button type="button" id="stCopyPass2DefaultBtn" class="st-btn st-btn-sm">Copy built-in default</button>
+                                    <button type="button" id="stResetPass2DefaultBtn" class="st-btn st-btn-sm">Use built-in</button>
+                                </div>
+                            </div>
+                            <details class="st-advanced">
+                                <summary>
+                                    <span>View built-in default prompts</span>
+                                    <span class="st-pill">Tier 1</span>
+                                </summary>
+                                <div class="st-advanced-body">
+                                    <strong>Pass 1 default:</strong>
+                                    <div id="stBuiltInPass1Preview" class="st-code-block">Loading…</div>
+                                    <strong>Pass 2 default:</strong>
+                                    <div id="stBuiltInPass2Preview" class="st-code-block">Loading…</div>
+                                </div>
+                            </details>
+                        </div>
+
+                        <div class="st-card">
+                            <h3>Metadata enrichment</h3>
+                            <label class="st-check-row">
+                                <input id="stEnableWiki" type="checkbox" />
+                                <span>Look up official localized cast via Wikidata → Wikipedia (free, no key)</span>
+                            </label>
+                            <div class="st-field">
+                                <label for="stTmdbKey">TMDb API key or Bearer token (optional)</label>
+                                <input id="stTmdbKey" type="password" autocomplete="off" placeholder="Optional free TMDb key" />
+                            </div>
+                            <div class="st-field">
+                                <label>TMDb fallback languages</label>
+                                <div id="stTmdbLangsChips" class="st-chip-list"></div>
+                                <div class="st-row-inline">
+                                    <select id="stTmdbLangAddSelect" class="st-grow" aria-label="Choose TMDb fallback language"></select>
+                                    <button type="button" id="stTmdbLangAddBtn" class="st-btn">Add fallback</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="st-card">
+                            <h3>Auto-translation &amp; quota guardrails</h3>
+                            <label class="st-check-row">
+                                <input id="stAutoOnAdd" type="checkbox" />
+                                <span>Automatically queue opted-in items when added to Jellyfin</span>
+                            </label>
+                            <label class="st-check-row">
+                                <input id="stSkipExisting" type="checkbox" />
+                                <span>Skip items that already have a subtitle in the target language</span>
+                            </label>
+                            <label class="st-check-row">
+                                <input id="stParallelSeries" type="checkbox" />
+                                <span>Allow parallel episodes within the same TV series (default is sequential Ep 1 → Ep 2)</span>
+                            </label>
+                            <div class="st-grid st-grid-2">
+                                <div class="st-field">
+                                    <label for="stMaxEpisodes">Max episodes per scheduled run (0 = unlimited)</label>
+                                    <input id="stMaxEpisodes" type="number" min="0" max="500" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="stMaxConcurrent">Max concurrent jobs</label>
+                                    <input id="stMaxConcurrent" type="number" min="1" max="8" />
+                                </div>
+                            </div>
+                            <div class="st-field">
+                                <label>Opted-in Jellyfin tags</label>
+                                <div id="stAutoTagsChips" class="st-chip-list"></div>
+                                <div class="st-row-inline">
+                                    <input id="stAutoTagInput" type="text" class="st-grow" placeholder="e.g. llm-translate" />
+                                    <button type="button" id="stAutoTagAddBtn" class="st-btn">Add tag</button>
+                                </div>
+                            </div>
+                            <div class="st-field">
+                                <label>Opted-in Jellyfin libraries</label>
+                                <div id="stLibraryCheckboxes" class="st-loading">Loading libraries…</div>
+                            </div>
+                        </div>
+
+                        <div class="st-actions">
+                            <button type="submit" class="st-btn st-btn-primary">Save settings</button>
+                            <button type="button" id="stClearCacheBtn" class="st-btn">Clear materialized cache</button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- TAB 2: PROFILES & REGIONAL TERMS -->
+                <section id="st-panel-profiles" class="st-panel" role="tabpanel">
+                    <div class="st-card">
+                        <h3>Target profiles</h3>
+                        <p class="st-help">
+                            Tap any profile to edit its style notes, naming rules, or per-profile overrides. Profiles sharing a swap group reuse one translation template at zero extra LLM cost.
+                        </p>
+                        <div id="stProfilesList"></div>
+                        <div class="st-row-inline" style="margin-top: 12px;">
+                            <select id="stAddProfilePreset" class="st-grow" aria-label="Choose a profile preset to add">
+                                <option value="zh-hk-written">Preset: 繁體中文 (香港) - Written</option>
+                                <option value="zh-tw-written">Preset: 繁體中文 (台灣) - Written</option>
+                                <option value="zh-my-written">Preset: 简体中文 (马来西亚/新加坡) - Written</option>
+                                <option value="zh-cn-written">Preset: 简体中文 (中国大陆) - Written</option>
+                                <option value="yue-hk-spoken">Preset: 粵語 (香港) - Spoken</option>
+                                <option value="zh-tw-colloquial">Preset: 繁體中文 (台灣口語) - Spoken</option>
+                                <option value="en-us">Preset: English (US)</option>
+                                <option value="en-gb">Preset: English (UK)</option>
+                                <option value="es-es">Preset: Español (España)</option>
+                                <option value="es-mx">Preset: Español (Latinoamérica)</option>
+                                <option value="es-ar">Preset: Español (Argentina / Rioplatense)</option>
+                                <option value="pt-br">Preset: Português (Brasil)</option>
+                                <option value="pt-pt">Preset: Português (Portugal)</option>
+                                <option value="fr-fr">Preset: Français (France)</option>
+                                <option value="fr-ca">Preset: Français (Québec)</option>
+                                <option value="de-de">Preset: Deutsch (Deutschland)</option>
+                                <option value="de-at">Preset: Deutsch (Österreich)</option>
+                                <option value="ja-jp">Preset: 日本語 (Japanese)</option>
+                                <option value="ko-kr">Preset: 한국어 (Korean)</option>
+                                <option value="custom">Custom blank profile</option>
+                            </select>
+                            <button type="button" id="stAddProfileBtn" class="st-btn">Add profile</button>
+                            <button type="button" id="stSaveProfilesBtn" class="st-btn st-btn-primary">Save profiles</button>
+                        </div>
+                    </div>
+
+                    <div class="st-card">
+                        <h3>Global regional term table</h3>
+                        <p class="st-help">
+                            Optional word overrides applied after normalization (for example, replace <code>草莓</code> with <code>士多啤梨</code> for <code>zh-HK</code>). Saving updates all virtual tracks immediately.
+                        </p>
+                        <div id="stRegionalTermsList" class="st-loading">Loading regional terms…</div>
+                        <div class="st-actions">
+                            <button type="button" id="stAddTermBtn" class="st-btn">Add regional term</button>
+                            <button type="button" id="stSaveTermsBtn" class="st-btn st-btn-primary">Save regional terms</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: QUEUE & TRANSLATE -->
+                <section id="st-panel-queue" class="st-panel" role="tabpanel">
+                    <div class="st-card">
+                        <h3>Start a translation job</h3>
+                        <div class="st-grid st-grid-2">
+                            <div class="st-field">
+                                <label for="stBrowseQuery">Find a movie, series, season, or episode</label>
+                                <input id="stBrowseQuery" type="search" placeholder="Type title or leave blank to browse…" />
+                            </div>
+                            <div class="st-field">
+                                <label for="stJobProfileSelect">Target profile</label>
+                                <select id="stJobProfileSelect"></select>
+                            </div>
+                        </div>
+                        <div class="st-actions">
+                            <button type="button" id="stSearchItemsBtn" class="st-btn st-btn-primary">Search library</button>
+                            <label class="st-check-row" style="margin-left: 6px;">
+                                <input id="stForceRetranslate" type="checkbox" />
+                                <span>Force re-translate</span>
+                            </label>
+                        </div>
+                        <div id="stSearchResults" style="margin-top: 12px;">
+                            <div class="st-empty">Search above to browse movies, series, seasons, or episodes to translate or export.</div>
+                        </div>
+                    </div>
+
+                    <div class="st-card">
+                        <div class="st-item-head">
+                            <h3 style="margin: 0;">Translation queue</h3>
+                            <div class="st-actions" style="margin-top: 0;">
+                                <button type="button" id="stRefreshJobsBtn" class="st-btn">Refresh</button>
+                                <button type="button" id="stClearJobsBtn" class="st-btn">Clear finished</button>
+                            </div>
+                        </div>
+                        <div id="stJobsList" class="st-loading">Loading jobs…</div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: GLOSSARIES & PREVIEW -->
+                <section id="st-panel-glossaries" class="st-panel" role="tabpanel">
+                    <div class="st-card">
+                        <div class="st-item-head">
+                            <h3 style="margin: 0;">Series &amp; movie-collection glossaries</h3>
+                            <button type="button" id="stRefreshGlossariesBtn" class="st-btn">Refresh</button>
+                        </div>
+                        <div id="stGlossariesList" class="st-loading">Loading glossaries…</div>
+                    </div>
+
+                    <div id="stGlossaryEditorCard" class="st-card" style="display: none;">
+                        <h3 id="stGlossaryEditorTitle">Edit glossary</h3>
+                        <div class="st-field">
+                            <div class="st-field-head">
+                                <label for="stGlossaryTone">Series tone &amp; register notes</label>
+                                <button type="button" class="st-btn st-btn-sm st-expand-btn" data-target="#stGlossaryTone" data-title="Series tone &amp; register notes">Expand editor</button>
+                            </div>
+                            <textarea id="stGlossaryTone" placeholder="Register, pronouns, era notes…"></textarea>
+                        </div>
+
+                        <div class="st-field">
+                            <label for="stGlossarySearch">Filter entities</label>
+                            <input id="stGlossarySearch" type="search" placeholder="Search English name, translation, or alias…" />
+                        </div>
+                        <div class="st-scroll-strip-outer">
+                            <div id="stGlossaryCategoryChips" class="st-scroll-strip" role="group" aria-label="Filter glossary by category">
+                                <button type="button" class="st-filter-chip" data-cat="all" aria-pressed="true">All</button>
+                                <button type="button" class="st-filter-chip" data-cat="char" aria-pressed="false">Characters</button>
+                                <button type="button" class="st-filter-chip" data-cat="place" aria-pressed="false">Places</button>
+                                <button type="button" class="st-filter-chip" data-cat="org" aria-pressed="false">Organizations</button>
+                                <button type="button" class="st-filter-chip" data-cat="term" aria-pressed="false">Terms</button>
+                            </div>
+                        </div>
+
+                        <div class="st-bulk-bar" id="stGlossaryBulkBar">
+                            <button type="button" id="stGlossarySelectVisibleBtn" class="st-btn st-btn-sm">Select visible</button>
+                            <button type="button" id="stGlossaryClearSelBtn" class="st-btn st-btn-sm" style="display:none;">Clear selection</button>
+                            <button type="button" id="stGlossaryDeleteSelBtn" class="st-btn st-btn-sm st-btn-danger" style="display:none;">Delete selected (0)</button>
+                        </div>
+
+                        <div id="stGlossaryEntriesList"></div>
+                        <div class="st-actions">
+                            <button type="button" id="stAddGlossaryEntryBtn" class="st-btn">Add entity</button>
+                            <button type="button" id="stSaveGlossaryBtn" class="st-btn st-btn-primary">Save glossary &amp; re-materialize</button>
+                        </div>
+                    </div>
+
+                    <div id="stPreviewCard" class="st-card" style="display: none;">
+                        <h3>Live cue preview</h3>
+                        <div class="st-grid st-grid-2">
+                            <div class="st-field">
+                                <label for="stPreviewEpisode">Episode / movie</label>
+                                <select id="stPreviewEpisode"></select>
+                            </div>
+                            <div class="st-field">
+                                <label for="stPreviewProfile">Materialize as profile</label>
+                                <select id="stPreviewProfile"></select>
+                            </div>
+                        </div>
+                        <div class="st-grid st-grid-2">
+                            <div class="st-field">
+                                <label for="stPreviewSearch">Filter cues (optional)</label>
+                                <input id="stPreviewSearch" type="search" placeholder="Cue #, English word, or translation…" />
+                            </div>
+                            <div class="st-field">
+                                <label for="stPreviewLimit">Cues per page</label>
+                                <select id="stPreviewLimit">
+                                    <option value="50" selected>50 cues</option>
+                                    <option value="100">100 cues</option>
+                                    <option value="250">250 cues</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="st-actions">
+                            <button type="button" id="stLoadPreviewBtn" class="st-btn st-btn-primary">Load preview</button>
+                            <button type="button" id="stPreviewPrevBtn" class="st-btn" style="display:none;">Previous</button>
+                            <button type="button" id="stPreviewNextBtn" class="st-btn" style="display:none;">Next</button>
+                        </div>
+                        <div id="stPreviewMeta" class="st-help" style="margin-top: 8px;"></div>
+                        <div id="stPreviewCues" style="margin-top: 10px;">
+                            <div class="st-empty">Choose an episode and profile, then tap Load preview.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Fullscreen text editor modal -->
+                <div id="stEditorModal" class="st-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="stEditorModalTitle">
+                    <div class="st-modal">
+                        <div class="st-item-head" style="margin-bottom:0;">
+                            <h3 id="stEditorModalTitle" style="margin:0;">Edit text</h3>
+                            <span id="stEditorModalCount" class="st-pill">0 chars</span>
+                        </div>
+                        <textarea id="stEditorModalArea"></textarea>
+                        <div class="st-actions" style="margin-top:0; justify-content:flex-end;">
+                            <button type="button" id="stEditorModalCancel" class="st-btn">Cancel</button>
+                            <button type="button" id="stEditorModalDone" class="st-btn st-btn-primary">Apply</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                const PLUGIN_ID = 'f4a2c8e1-7b39-4d56-9a14-6e8b2c7f3d90';
+                const API_BASE = 'Plugins/SubtitleTranslator';
+                const page = document.querySelector('#SubtitleTranslatorConfigPage');
+
+                // Curated presets & dropdown options
+                const SOURCE_LANG_OPTIONS = [
+                    ['en', 'English (en)'],
+                    ['ja', 'Japanese (ja)'],
+                    ['ko', 'Korean (ko)'],
+                    ['zh', 'Chinese (zh)'],
+                    ['yue', 'Cantonese (yue)'],
+                    ['es', 'Spanish (es)'],
+                    ['fr', 'French (fr)'],
+                    ['de', 'German (de)'],
+                    ['it', 'Italian (it)'],
+                    ['pt', 'Portuguese (pt)'],
+                    ['th', 'Thai (th)'],
+                    ['vi', 'Vietnamese (vi)'],
+                    ['id', 'Indonesian (id)'],
+                    ['ru', 'Russian (ru)'],
+                    ['ar', 'Arabic (ar)'],
+                    ['hi', 'Hindi (hi)']
+                ];
+
+                const TMDB_LANG_OPTIONS = [
+                    ['zh-HK', 'Chinese - Hong Kong (zh-HK)'],
+                    ['zh-TW', 'Chinese - Taiwan (zh-TW)'],
+                    ['zh-SG', 'Chinese - Singapore/Malaysia (zh-SG)'],
+                    ['zh-CN', 'Chinese - Mainland (zh-CN)'],
+                    ['en-US', 'English - US (en-US)'],
+                    ['en-GB', 'English - UK (en-GB)'],
+                    ['es-ES', 'Spanish - Spain (es-ES)'],
+                    ['es-MX', 'Spanish - Latin America (es-MX)'],
+                    ['pt-BR', 'Portuguese - Brazil (pt-BR)'],
+                    ['pt-PT', 'Portuguese - Portugal (pt-PT)'],
+                    ['fr-FR', 'French - France (fr-FR)'],
+                    ['fr-CA', 'French - Canada (fr-CA)'],
+                    ['de-DE', 'German (de-DE)'],
+                    ['ja-JP', 'Japanese (ja-JP)'],
+                    ['ko-KR', 'Korean (ko-KR)']
+                ];
+
+                const LOCALE_OPTIONS = [
+                    ['zh-HK', '繁體中文 (香港) [zh-HK]'],
+                    ['zh-TW', '繁體中文 (台灣) [zh-TW]'],
+                    ['zh-MY', '简体中文 (马来西亚/新加坡) [zh-MY]'],
+                    ['zh-CN', '简体中文 (中国大陆) [zh-CN]'],
+                    ['yue-HK', '粵語 (香港) [yue-HK]'],
+                    ['en-US', 'English (US) [en-US]'],
+                    ['en-GB', 'English (UK) [en-GB]'],
+                    ['es-ES', 'Español (España) [es-ES]'],
+                    ['es-MX', 'Español (Latinoamérica) [es-MX]'],
+                    ['es-AR', 'Español (Argentina) [es-AR]'],
+                    ['pt-BR', 'Português (Brasil) [pt-BR]'],
+                    ['pt-PT', 'Português (Portugal) [pt-PT]'],
+                    ['fr-FR', 'Français (France) [fr-FR]'],
+                    ['fr-CA', 'Français (Québec) [fr-CA]'],
+                    ['de-DE', 'Deutsch (Deutschland) [de-DE]'],
+                    ['de-AT', 'Deutsch (Österreich) [de-AT]'],
+                    ['ja-JP', '日本語 [ja-JP]'],
+                    ['ko-KR', '한국어 [ko-KR]']
+                ];
+
+                const REGISTER_OPTIONS = [
+                    ['written-subtitle', 'Written subtitle (standard natural prose)'],
+                    ['colloquial-spoken', 'Colloquial spoken dialogue'],
+                    ['formal', 'Formal / documentary'],
+                    ['period', 'Period / historical drama']
+                ];
+
+                const NORMALIZER_OPTIONS = [
+                    ['none', 'None (keep LLM output as-is)'],
+                    ['opencc:s2t+t2hk', 'HK Traditional (Simplified → HK Traditional)'],
+                    ['opencc:s2t+t2twp', 'TW Traditional (Simplified → TW Phrases)'],
+                    ['opencc:t2hk', 'HK Traditional (Traditional → HK variants)'],
+                    ['opencc:t2twp', 'TW Traditional (Traditional → TW phrases)'],
+                    ['opencc:t2s', 'Simplified Chinese (Traditional → Simplified)']
+                ];
+
+                const SWAP_GROUP_OPTIONS = [
+                    ['', 'Standalone (full native LLM rewrite)'],
+                    ['zh-written', 'Shared Written Chinese (zh-written)'],
+                    ['en', 'Shared English (en)'],
+                    ['es-written', 'Shared Written Spanish (es-written)'],
+                    ['pt-written', 'Shared Written Portuguese (pt-written)'],
+                    ['fr-written', 'Shared Written French (fr-written)'],
+                    ['de-written', 'Shared Written German (de-written)']
+                ];
+
+                const TRACK_LABEL_PRESETS = [
+                    '{DisplayName} (LLM)',
+                    '{DisplayName} (AI)',
+                    '{DisplayName} (Translated)',
+                    '{DisplayName}'
+                ];
+
+                const DEFAULT_MODEL_SUGGESTIONS = [
+                    'glm-5.4',
+                    'glm-5.3',
+                    'glm-5.3-flash',
+                    'gpt-4.1',
+                    'gpt-4.1-mini',
+                    'gpt-5-mini',
+                    'qwen3:14b',
+                    'qwen3:32b'
+                ];
+
+                const PROFILE_PRESETS = {
+                    'zh-hk-written': {
+                        Id: 'zh-hk-written',
+                        DisplayName: '繁體中文 (香港)',
+                        Enabled: true,
+                        Locale: 'zh-HK',
+                        Register: 'written-subtitle',
+                        SwapGroup: 'zh-written',
+                        PostNormalizer: 'opencc:s2t+t2hk',
+                        NamingPolicy: 'localize-all',
+                        TmdbLanguage: 'zh-HK',
+                        WikipediaSite: 'zhwiki',
+                        WikipediaVariant: 'zh-hk',
+                        StyleNotes: 'Strictly Standard Written Chinese (書面語) with Hong Kong conventions — NEVER use spoken Cantonese characters or particles (no 佢/嘅/咗/唔/咩/喺/嗰/啲/係/咁/嚟/冇). Idiomatic phrasing, concise subtitle pacing, no literal machine-translation calques.',
+                        Bilingual: false,
+                        StripSdhCues: true
+                    },
+                    'zh-tw-written': {
+                        Id: 'zh-tw-written',
+                        DisplayName: '繁體中文 (台灣)',
+                        Enabled: true,
+                        Locale: 'zh-TW',
+                        Register: 'written-subtitle',
+                        SwapGroup: 'zh-written',
+                        PostNormalizer: 'opencc:s2t+t2twp',
+                        NamingPolicy: 'localize-all',
+                        TmdbLanguage: 'zh-TW',
+                        WikipediaSite: 'zhwiki',
+                        WikipediaVariant: 'zh-tw',
+                        StyleNotes: 'Natural Taiwan Traditional Chinese subtitles (台灣繁體字幕). Idiomatic phrasing, concise subtitle pacing.',
+                        Bilingual: false,
+                        StripSdhCues: true
+                    },
+                    'yue-hk-spoken': {
+                        Id: 'yue-hk-spoken',
+                        DisplayName: '廣東話口語 (香港)',
+                        Enabled: true,
+                        Locale: 'yue-HK',
+                        Register: 'colloquial-spoken',
+                        SwapGroup: '',
+                        PostNormalizer: 'opencc:s2t+t2hk',
+                        NamingPolicy: 'localize-all',
+                        TmdbLanguage: 'zh-HK',
+                        WikipediaSite: 'zhwiki',
+                        WikipediaVariant: 'zh-hk',
+                        StyleNotes: 'Natural spoken Hong Kong Cantonese dialogue (廣東話口語: 佢、嘅、咗、唔、咩、喺、嗰啲) matching speaker tone and intimacy.',
+                        Bilingual: false,
+                        StripSdhCues: true
+                    },
+                    'zh-cn-written': {
+                        Id: 'zh-cn-written',
+                        DisplayName: '简体中文',
+                        Enabled: true,
+                        Locale: 'zh-CN',
+                        Register: 'written-subtitle',
+                        SwapGroup: 'zh-written',
+                        PostNormalizer: 'opencc:t2s',
+                        NamingPolicy: 'localize-all',
+                        TmdbLanguage: 'zh-CN',
+                        WikipediaSite: 'zhwiki',
+                        WikipediaVariant: 'zh-cn',
+                        StyleNotes: 'Natural Mainland Simplified Chinese subtitles. Idiomatic phrasing, concise subtitle pacing.',
+                        Bilingual: false,
+                        StripSdhCues: true
+                    },
+                    'en-us': {
+                        Id: 'en-us',
+                        DisplayName: 'English (US)',
+                        Enabled: true,
+                        Locale: 'en-US',
+                        Register: 'written-subtitle',
+                        SwapGroup: '',
+                        PostNormalizer: 'none',
+                        NamingPolicy: 'hybrid',
+                        TmdbLanguage: 'en-US',
+                        WikipediaSite: 'enwiki',
+                        WikipediaVariant: '',
+                        StyleNotes: 'Natural conversational American English subtitles. Concise subtitle pacing.',
+                        Bilingual: false,
+                        StripSdhCues: true
+                    },
+                    'ja-jp': {
+                        Id: 'ja-jp',
+                        DisplayName: '日本語',
+                        Enabled: true,
+                        Locale: 'ja-JP',
+                        Register: 'written-subtitle',
+                        SwapGroup: '',
+                        PostNormalizer: 'none',
+                        NamingPolicy: 'localize-all',
+                        TmdbLanguage: 'ja-JP',
+                        WikipediaSite: 'jawiki',
+                        WikipediaVariant: '',
+                        StyleNotes: 'Natural Japanese subtitles preserving character speech levels and honorifics.',
+                        Bilingual: false,
+                        StripSdhCues: true
+                    },
+                    'ko-kr': {
+                        Id: 'ko-kr',
+                        DisplayName: '한국어',
+                        Enabled: true,
+                        Locale: 'ko-KR',
+                        Register: 'written-subtitle',
+                        SwapGroup: '',
+                        PostNormalizer: 'none',
+                        NamingPolicy: 'localize-all',
+                        TmdbLanguage: 'ko-KR',
+                        WikipediaSite: 'kowiki',
+                        WikipediaVariant: '',
+                        StyleNotes: 'Natural Korean subtitles matching speaker politeness levels (존댓말/반말).',
+                        Bilingual: false,
+                        StripSdhCues: true
+                    },
+                    'es-es': {
+                        Id: 'es-es',
+                        DisplayName: 'Español',
+                        Enabled: true,
+                        Locale: 'es-ES',
+                        Register: 'written-subtitle',
+                        SwapGroup: '',
+                        PostNormalizer: 'none',
+                        NamingPolicy: 'hybrid',
+                        TmdbLanguage: 'es-ES',
+                        WikipediaSite: 'eswiki',
+                        WikipediaVariant: '',
+                        StyleNotes: 'Natural Spanish subtitles with concise reading speed.',
+                        Bilingual: false,
+                        StripSdhCues: true
+                    }
+                };
+
+                let currentConfig = null;
+                let fetchedModels = [];
+                let sourceLangsState = [];
+                let tmdbLangsState = [];
+                let autoTagsState = [];
+                let builtInDefaults = {
+                    temperature: 0.25,
+                    sceneWindowSize: 50,
+                    sceneContextOverlap: 8,
+                    pass1SampleLines: 140,
+                    pass1GlossaryCap: 60,
+                    pass2GlossaryCap: 40,
+                    pass1SystemPrompt: '',
+                    pass2SystemPrompt: ''
+                };
+                let regionalTermsState = { version: 1, terms: [] };
+                let activeGlossary = null;
+                let activeGlossaryEpisodes = [];
+                let glossaryFilterCat = 'all';
+                let glossaryFilterQuery = '';
+                let selectedGlossaryEntries = new Set();
+                let previewOffset = 0;
+                let activeModalTarget = null;
+
+                function apiUrl(path) {
+                    return window.ApiClient ? window.ApiClient.getUrl(API_BASE + '/' + path) : '/' + API_BASE + '/' + path;
+                }
+
+                async function apiFetch(path, options) {
+                    const opts = Object.assign({ method: 'GET' }, options || {});
+                    const method = String(opts.method || 'GET').toUpperCase();
+                    const url = apiUrl(path);
+
+                    if (window.ApiClient) {
+                        if (method === 'GET' && typeof window.ApiClient.getJSON === 'function') {
+                            return await window.ApiClient.getJSON(url);
+                        }
+                        if (typeof window.ApiClient.ajax === 'function') {
+                            const ajaxOpts = { type: method, url: url, dataType: 'json' };
+                            if (opts.body !== undefined) {
+                                ajaxOpts.contentType = 'application/json';
+                                ajaxOpts.data = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+                            }
+                            return await window.ApiClient.ajax(ajaxOpts);
+                        }
+                    }
+
+                    const headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
+                    if (window.ApiClient && typeof window.ApiClient.accessToken === 'function') {
+                        headers['Authorization'] = 'MediaBrowser Token="' + window.ApiClient.accessToken() + '"';
+                    }
+                    if (opts.body && typeof opts.body !== 'string') {
+                        headers['Content-Type'] = 'application/json';
+                        opts.body = JSON.stringify(opts.body);
+                    }
+                    const resp = await fetch(url, Object.assign({}, opts, { headers }));
+                    const text = await resp.text();
+                    let data = null;
+                    try { data = text ? JSON.parse(text) : null; } catch (_) { data = { message: text }; }
+                    if (!resp.ok) {
+                        throw new Error((data && data.message) || ('HTTP ' + resp.status));
+                    }
+                    return data;
+                }
+
+                function showFeedback(el, msg, isError) {
+                    el.textContent = msg;
+                    el.className = 'st-feedback is-visible ' + (isError ? 'err' : 'ok');
+                }
+
+                function showGlobalFeedback(msg, isError) {
+                    showFeedback(page.querySelector('#stGlobalFeedback'), msg, isError);
+                }
+
+                function escapeHtml(str) {
+                    return String(str == null ? '' : str)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;');
+                }
+
+                function makeSlug(raw) {
+                    const s = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+                    return s || 'alias';
+                }
+
+                function getKnownLocales() {
+                    const seen = new Set();
+                    const list = [];
+                    const profiles = (currentConfig && currentConfig.TargetProfiles) || [];
+                    profiles.forEach(function (p) {
+                        if (p.Locale && !seen.has(p.Locale)) {
+                            seen.add(p.Locale);
+                            list.push([p.Locale, p.DisplayName ? (p.DisplayName + ' [' + p.Locale + ']') : p.Locale]);
+                        }
+                    });
+                    LOCALE_OPTIONS.forEach(function (opt) {
+                        if (!seen.has(opt[0])) {
+                            seen.add(opt[0]);
+                            list.push(opt);
+                        }
+                    });
+                    return list;
+                }
+
+                function buildLocaleSelectOptions(selectedLocale) {
+                    const opts = getKnownLocales();
+                    const sel = String(selectedLocale || '').trim();
+                    let found = false;
+                    let html = opts.map(function (o) {
+                        const isSel = o[0].toLowerCase() === sel.toLowerCase();
+                        if (isSel) found = true;
+                        return '<option value="' + escapeHtml(o[0]) + '"' + (isSel ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>';
+                    }).join('');
+                    if (sel && !found) {
+                        html = '<option value="' + escapeHtml(sel) + '" selected>' + escapeHtml(sel) + ' (custom)</option>' + html;
+                    }
+                    return html;
+                }
+
+                function buildComboSelectHtml(selectClass, customClass, options, currentValue, placeholder) {
+                    const val = String(currentValue == null ? '' : currentValue);
+                    const matched = options.some(function (o) { return o[0] === val; });
+                    const isCustom = !matched;
+                    const optHtml = options.map(function (o) {
+                        return '<option value="' + escapeHtml(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>';
+                    }).join('') + '<option value="__custom__"' + (isCustom ? ' selected' : '') + '>Custom…</option>';
+                    return '<select class="' + selectClass + '">' + optHtml + '</select>' +
+                        '<input type="text" class="' + customClass + ' st-custom-input" value="' + escapeHtml(val) + '" placeholder="' + escapeHtml(placeholder || 'Custom value…') + '" style="display:' + (isCustom ? 'block' : 'none') + ';" />';
+                }
+
+                function readComboValue(container, selectSel, customSel) {
+                    const sel = container.querySelector(selectSel);
+                    const cus = container.querySelector(customSel);
+                    if (!sel) return '';
+                    return sel.value === '__custom__' ? (cus ? cus.value.trim() : '') : sel.value;
+                }
+
+                function wireComboPairs(root) {
+                    root.querySelectorAll('select[data-custom-input]').forEach(function (sel) {
+                        const cus = root.querySelector(sel.getAttribute('data-custom-input'));
+                        if (!cus) return;
+                        sel.addEventListener('change', function () {
+                            cus.style.display = sel.value === '__custom__' ? 'block' : 'none';
+                            if (sel.value === '__custom__') cus.focus();
+                        });
+                    });
+                }
+
+                // --- Fullscreen Text Editor Modal ---
+                function openTextModal(textareaEl, title) {
+                    activeModalTarget = textareaEl;
+                    const modal = page.querySelector('#stEditorModal');
+                    const area = page.querySelector('#stEditorModalArea');
+                    page.querySelector('#stEditorModalTitle').textContent = title || 'Edit text';
+                    area.value = textareaEl.value || '';
+                    updateModalCharCount();
+                    modal.classList.add('is-open');
+                    setTimeout(function () { area.focus(); }, 30);
+                }
+
+                function updateModalCharCount() {
+                    const len = (page.querySelector('#stEditorModalArea').value || '').length;
+                    page.querySelector('#stEditorModalCount').textContent = len + ' chars';
+                }
+
+                function closeTextModal(apply) {
+                    const modal = page.querySelector('#stEditorModal');
+                    if (apply && activeModalTarget) {
+                        activeModalTarget.value = page.querySelector('#stEditorModalArea').value;
+                    }
+                    activeModalTarget = null;
+                    modal.classList.remove('is-open');
+                }
+
+                page.querySelector('#stEditorModalArea').addEventListener('input', updateModalCharCount);
+                page.querySelector('#stEditorModalCancel').addEventListener('click', function () { closeTextModal(false); });
+                page.querySelector('#stEditorModalDone').addEventListener('click', function () { closeTextModal(true); });
+                page.querySelector('#stEditorModal').addEventListener('click', function (e) {
+                    if (e.target === e.currentTarget) closeTextModal(false);
+                });
+
+                page.addEventListener('click', function (e) {
+                    const btn = e.target.closest('.st-expand-btn');
+                    if (!btn) return;
+                    const targetSel = btn.getAttribute('data-target');
+                    let area = null;
+                    if (targetSel) {
+                        area = page.querySelector(targetSel);
+                    } else {
+                        const field = btn.closest('.st-field');
+                        area = field ? field.querySelector('textarea') : null;
+                    }
+                    if (area) {
+                        openTextModal(area, btn.getAttribute('data-title') || 'Edit text');
+                    }
+                });
+
+                // --- Chip list helper ---
+                function renderChipList(containerEl, items, labelLookup, onRemove) {
+                    if (!items || items.length === 0) {
+                        containerEl.innerHTML = '<span class="st-help" style="margin:0;">None added yet.</span>';
+                        return;
+                    }
+                    containerEl.innerHTML = items.map(function (val, idx) {
+                        const label = (labelLookup && labelLookup[val]) || val;
+                        return '<span class="st-chip">' +
+                            '<span>' + escapeHtml(label) + '</span>' +
+                            '<button type="button" class="st-chip-x" data-chip-idx="' + idx + '" aria-label="Remove ' + escapeHtml(label) + '">×</button>' +
+                        '</span>';
+                    }).join('');
+                    containerEl.querySelectorAll('.st-chip-x').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            onRemove(parseInt(btn.getAttribute('data-chip-idx'), 10));
+                        });
+                    });
+                }
+
+                function buildLookup(pairs) {
+                    const map = {};
+                    pairs.forEach(function (p) { map[p[0]] = p[1]; });
+                    return map;
+                }
+
+                const sourceLangMap = buildLookup(SOURCE_LANG_OPTIONS);
+                const tmdbLangMap = buildLookup(TMDB_LANG_OPTIONS);
+
+                function populateStaticLangDropdowns() {
+                    page.querySelector('#stSourceLangAddSelect').innerHTML = SOURCE_LANG_OPTIONS.map(function (o) {
+                        return '<option value="' + escapeHtml(o[0]) + '">' + escapeHtml(o[1]) + '</option>';
+                    }).join('');
+                    page.querySelector('#stTmdbLangAddSelect').innerHTML = TMDB_LANG_OPTIONS.map(function (o) {
+                        return '<option value="' + escapeHtml(o[0]) + '">' + escapeHtml(o[1]) + '</option>';
+                    }).join('');
+                }
+
+                function renderSettingsChips() {
+                    renderChipList(page.querySelector('#stSourceLangsChips'), sourceLangsState, sourceLangMap, function (idx) {
+                        sourceLangsState.splice(idx, 1);
+                        renderSettingsChips();
+                    });
+                    renderChipList(page.querySelector('#stTmdbLangsChips'), tmdbLangsState, tmdbLangMap, function (idx) {
+                        tmdbLangsState.splice(idx, 1);
+                        renderSettingsChips();
+                    });
+                    renderChipList(page.querySelector('#stAutoTagsChips'), autoTagsState, null, function (idx) {
+                        autoTagsState.splice(idx, 1);
+                        renderSettingsChips();
+                    });
+                }
+
+                // --- Model selectors ---
+                function getModelCandidateList(currentVal) {
+                    const set = new Set();
+                    const list = [];
+                    function add(m) {
+                        const s = String(m || '').trim();
+                        if (s && !set.has(s)) { set.add(s); list.push(s); }
+                    }
+                    if (currentVal) add(currentVal);
+                    fetchedModels.forEach(add);
+                    DEFAULT_MODEL_SUGGESTIONS.forEach(add);
+                    return list;
+                }
+
+                function populateModelSelect(selectEl, customEl, currentVal, allowBlankLabel) {
+                    const val = String(currentVal || '').trim();
+                    const models = getModelCandidateList(val);
+                    let html = '';
+                    if (allowBlankLabel) {
+                        html += '<option value=""' + (!val ? ' selected' : '') + '>' + escapeHtml(allowBlankLabel) + '</option>';
+                    }
+                    html += models.map(function (m) {
+                        return '<option value="' + escapeHtml(m) + '"' + (m === val ? ' selected' : '') + '>' + escapeHtml(m) + '</option>';
+                    }).join('');
+                    html += '<option value="__custom__">Custom model ID…</option>';
+                    selectEl.innerHTML = html;
+                    customEl.value = val;
+                    customEl.style.display = 'none';
+                }
+
+                function readModelSelect(selectEl, customEl) {
+                    return selectEl.value === '__custom__' ? customEl.value.trim() : selectEl.value.trim();
+                }
+
+                function wireModelSelectPair(selectEl, customEl) {
+                    selectEl.addEventListener('change', function () {
+                        if (selectEl.value === '__custom__') {
+                            customEl.style.display = 'block';
+                            customEl.focus();
+                        } else {
+                            customEl.style.display = 'none';
+                            customEl.value = selectEl.value;
+                        }
+                    });
+                }
+
+                wireModelSelectPair(page.querySelector('#stLlmModelSelect'), page.querySelector('#stLlmModelCustom'));
+                wireModelSelectPair(page.querySelector('#stPass1ModelSelect'), page.querySelector('#stPass1ModelCustom'));
+
+                // --- Tabs & Status ---
+                function switchTab(tabName, updateHash) {
+                    const tabs = page.querySelectorAll('.st-tab-btn');
+                    const panels = page.querySelectorAll('.st-panel');
+                    tabs.forEach(function (btn) {
+                        const active = btn.getAttribute('data-tab') === tabName;
+                        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                        if (active && typeof btn.scrollIntoView === 'function') {
+                            btn.scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
+                        }
+                    });
+                    panels.forEach(function (panel) {
+                        panel.classList.toggle('is-active', panel.id === 'st-panel-' + tabName);
+                    });
+                    if (updateHash && window.history && window.history.replaceState) {
+                        window.history.replaceState(null, '', '#tab=' + encodeURIComponent(tabName));
+                    }
+                    if (tabName === 'queue') loadJobs();
+                    if (tabName === 'glossaries') loadGlossaries();
+                    if (tabName === 'profiles') loadRegionalTerms();
+                }
+
+                function formatTokens(n) {
+                    const num = Number(n || 0);
+                    if (num >= 1000000) return (num / 1000000).toFixed(2) + 'M';
+                    if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
+                    return String(num);
+                }
+
+                async function loadStatus() {
+                    const strip = page.querySelector('#stStatusStrip');
+                    try {
+                        const s = await apiFetch('status');
+                        const u = s.providerUsage;
+                        const usagePill = (u && u.totalTokens > 0)
+                            ? '<span class="st-pill">Provider tokens: ' + formatTokens(u.totalTokens) + ' (' + u.llmCalls + ' calls)</span>'
+                            : '';
+                        strip.innerHTML =
+                            '<span class="st-pill ' + (s.enabled ? 'st-pill-ok' : 'st-pill-warn') + '">' + (s.enabled ? 'Active' : 'Paused') + '</span>' +
+                            '<span class="st-pill">' + s.activeProfiles + '/' + s.totalProfiles + ' profiles enabled</span>' +
+                            '<span class="st-pill">' + s.glossaryCount + (s.glossaryCount === 1 ? ' glossary' : ' glossaries') + '</span>' +
+                            '<span class="st-pill ' + (s.runningJobs > 0 ? 'st-pill-ok' : '') + '">' + s.runningJobs + ' running / ' + s.queuedJobs + ' queued</span>' +
+                            usagePill +
+                            (s.failedJobs > 0 ? '<span class="st-pill st-pill-err">' + s.failedJobs + ' failed</span>' : '') +
+                            (s.warningJobs > 0 ? '<span class="st-pill st-pill-warn">' + s.warningJobs + ' with warnings</span>' : '');
+                    } catch (err) {
+                        strip.innerHTML = '<span class="st-pill st-pill-err">Status unavailable: ' + escapeHtml(err.message) + '</span>';
+                    }
+                }
+
+                async function loadLibraries(selectedIds) {
+                    const container = page.querySelector('#stLibraryCheckboxes');
+                    container.className = 'st-loading';
+                    container.textContent = 'Loading libraries…';
+                    try {
+                        const libs = await apiFetch('libraries');
+                        if (!libs || libs.length === 0) {
+                            container.className = 'st-empty';
+                            container.textContent = 'No Jellyfin libraries found yet.';
+                            return;
+                        }
+                        const selectedSet = new Set((selectedIds || []).map(function (x) { return String(x).toLowerCase(); }));
+                        container.className = '';
+                        container.innerHTML = libs.map(function (lib) {
+                            const checked = selectedSet.has(String(lib.id || '').toLowerCase()) ? ' checked' : '';
+                            return '<label class="st-check-row">' +
+                                '<input type="checkbox" class="st-lib-optin" value="' + escapeHtml(lib.id) + '"' + checked + ' />' +
+                                '<span>' + escapeHtml(lib.name) + (lib.collectionType ? ' (' + escapeHtml(lib.collectionType) + ')' : '') + '</span>' +
+                                '</label>';
+                        }).join('');
+                    } catch (err) {
+                        container.className = 'st-empty';
+                        container.innerHTML = 'Could not load libraries: ' + escapeHtml(err.message) +
+                            ' <button type="button" class="st-btn" id="stRetryLibsBtn">Retry</button>';
+                        const retry = container.querySelector('#stRetryLibsBtn');
+                        if (retry) retry.addEventListener('click', function () { loadLibraries(selectedIds); });
+                    }
+                }
+
+                function normalizeThinkingUi(level, legacyDisable) {
+                    const s = String(level || '').trim().toLowerCase();
+                    if (s && s !== 'default' && s !== 'inherit') return s;
+                    if (legacyDisable === true) return 'off';
+                    return '';
+                }
+
+                function buildThinkingOverrideOptions(selectedVal) {
+                    const opts = [
+                        ['', 'Inherit global'],
+                        ['default', 'Provider default'],
+                        ['off', 'Off (disabled)'],
+                        ['minimal', 'Minimal'],
+                        ['low', 'Low'],
+                        ['medium', 'Medium'],
+                        ['high', 'High'],
+                        ['max', 'Max']
+                    ];
+                    return opts.map(function (o) {
+                        return '<option value="' + o[0] + '"' + (selectedVal === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+                    }).join('');
+                }
+
+                function populateSettings(cfg) {
+                    page.querySelector('#stEnabled').checked = !!cfg.Enabled;
+
+                    const trackTpl = cfg.VirtualTrackLabelTemplate || '{DisplayName} (LLM)';
+                    const trackSel = page.querySelector('#stTrackLabelSelect');
+                    const trackCus = page.querySelector('#stTrackLabelCustom');
+                    if (TRACK_LABEL_PRESETS.indexOf(trackTpl) >= 0) {
+                        trackSel.value = trackTpl;
+                        trackCus.style.display = 'none';
+                        trackCus.value = trackTpl;
+                    } else {
+                        trackSel.value = '__custom__';
+                        trackCus.style.display = 'block';
+                        trackCus.value = trackTpl;
+                    }
+
+                    page.querySelector('#stSourceMode').value = cfg.SourceSelectionMode || 'OriginalAudioFirst';
+                    sourceLangsState = Array.isArray(cfg.PreferredSourceLanguages) ? cfg.PreferredSourceLanguages.slice() : ['en', 'ja', 'ko', 'zh'];
+                    tmdbLangsState = Array.isArray(cfg.TmdbFallbackLanguages) ? cfg.TmdbFallbackLanguages.slice() : ['zh-TW', 'zh-CN', 'en-US'];
+                    autoTagsState = Array.isArray(cfg.AutoTranslateTags) ? cfg.AutoTranslateTags.slice() : [];
+                    renderSettingsChips();
+
+                    page.querySelector('#stPreferSdh').checked = cfg.PreferSdhInput !== false;
+                    page.querySelector('#stPreferDefault').checked = !!cfg.PreferTranslatedTrackAsDefault;
+                    page.querySelector('#stDiskCache').checked = cfg.EnableDiskCache !== false;
+
+                    const baseUrl = cfg.LlmBaseUrl || '';
+                    page.querySelector('#stLlmBaseUrl').value = baseUrl;
+                    const provSel = page.querySelector('#stProviderPreset');
+                    const matchingProv = Array.from(provSel.options).find(function (o) { return o.value === baseUrl; });
+                    provSel.value = matchingProv ? baseUrl : 'custom';
+
+                    populateModelSelect(page.querySelector('#stLlmModelSelect'), page.querySelector('#stLlmModelCustom'), cfg.LlmModel || 'qwen3:14b', null);
+                    populateModelSelect(page.querySelector('#stPass1ModelSelect'), page.querySelector('#stPass1ModelCustom'), cfg.Pass1Model || '', 'Same as Pass 2 (default)');
+
+                    page.querySelector('#stLlmApiKey').value = cfg.LlmApiKey || '';
+                    page.querySelector('#stLlmTimeout').value = cfg.LlmTimeoutSeconds || 180;
+                    page.querySelector('#stPass1BaseUrl').value = cfg.Pass1BaseUrl || '';
+                    page.querySelector('#stPass1ApiKey').value = cfg.Pass1ApiKey || '';
+                    page.querySelector('#stTemperature').value = cfg.LlmTemperature != null ? cfg.LlmTemperature : 0.25;
+                    page.querySelector('#stWindowSize').value = cfg.SceneWindowSize || 50;
+                    page.querySelector('#stOverlap').value = cfg.SceneContextOverlap != null ? cfg.SceneContextOverlap : 8;
+                    page.querySelector('#stPass1Thinking').value = normalizeThinkingUi(cfg.Pass1ThinkingLevel, cfg.DisablePass1Thinking);
+                    page.querySelector('#stPass2Thinking').value = normalizeThinkingUi(cfg.Pass2ThinkingLevel, cfg.DisablePass2Thinking);
+                    page.querySelector('#stEnableLlmDebugLog').checked = !!cfg.EnableLlmDebugLog;
+                    page.querySelector('#stLlmDebugRetention').value = cfg.LlmDebugLogRetentionDays || 3;
+                    page.querySelector('#stPass1SampleLines').value = cfg.Pass1SampleLines || builtInDefaults.pass1SampleLines;
+                    page.querySelector('#stPass1GlossaryCap').value = cfg.Pass1GlossaryCap || builtInDefaults.pass1GlossaryCap;
+                    page.querySelector('#stPass2GlossaryCap').value = cfg.Pass2GlossaryCap || builtInDefaults.pass2GlossaryCap;
+                    page.querySelector('#stPass1Prompt').value = cfg.Pass1SystemPrompt || '';
+                    page.querySelector('#stPass2Prompt').value = cfg.Pass2SystemPrompt || '';
+
+                    page.querySelector('#stEnableWiki').checked = cfg.EnableWikipediaLookup !== false;
+                    page.querySelector('#stTmdbKey').value = cfg.TmdbApiKey || '';
+
+                    page.querySelector('#stAutoOnAdd').checked = !!cfg.AutoTranslateOnLibraryAdd;
+                    page.querySelector('#stSkipExisting').checked = cfg.SkipIfTargetSubtitleExists !== false;
+                    page.querySelector('#stParallelSeries').checked = !!cfg.AllowParallelSeriesEpisodes;
+                    page.querySelector('#stMaxEpisodes').value = cfg.MaxEpisodesPerScheduledRun != null ? cfg.MaxEpisodesPerScheduledRun : 20;
+                    page.querySelector('#stMaxConcurrent').value = cfg.MaxConcurrentJobs || 1;
+
+                    renderProfiles(cfg.TargetProfiles || []);
+                    populateProfileSelects(cfg.TargetProfiles || []);
+                    loadLibraries(cfg.AutoTranslateLibraryIds || []);
+                }
+
+                function populateProfileSelects(profiles) {
+                    const selects = [page.querySelector('#stJobProfileSelect'), page.querySelector('#stPreviewProfile')];
+                    selects.forEach(function (sel) {
+                        if (!sel) return;
+                        sel.innerHTML = (profiles || []).map(function (p) {
+                            return '<option value="' + escapeHtml(p.Id) + '">' + escapeHtml(p.DisplayName || p.Locale) + ' (' + escapeHtml(p.Locale) + ')</option>';
+                        }).join('');
+                    });
+                }
+
+                function countProfileOverrides(p) {
+                    const keys = [
+                        'LlmBaseUrlOverride', 'LlmApiKeyOverride', 'LlmModelOverride',
+                        'Pass1BaseUrlOverride', 'Pass1ApiKeyOverride', 'Pass1ModelOverride',
+                        'LlmTemperatureOverride', 'SceneWindowSizeOverride', 'SceneContextOverlapOverride',
+                        'Pass1SampleLinesOverride', 'Pass1GlossaryCapOverride', 'Pass2GlossaryCapOverride',
+                        'Pass1SystemPromptOverride', 'Pass2SystemPromptOverride',
+                        'Pass1ThinkingLevelOverride', 'Pass2ThinkingLevelOverride',
+                        'DisablePass1ThinkingOverride', 'DisablePass2ThinkingOverride'
+                    ];
+                    return keys.filter(function (k) { return p[k] !== null && p[k] !== undefined && String(p[k]).trim() !== ''; }).length;
+                }
+
+                // --- Profiles (collapsible cards with prefilled dropdowns) ---
+                function renderProfiles(profiles, openIndex) {
+                    const list = page.querySelector('#stProfilesList');
+                    if (!profiles || profiles.length === 0) {
+                        list.innerHTML = '<div class="st-empty">No target profiles configured. Choose a preset below and tap Add profile.</div>';
+                        return;
+                    }
+                    list.innerHTML = profiles.map(function (p, idx) {
+                        const overrideCount = countProfileOverrides(p);
+                        const overrideBadge = overrideCount > 0
+                            ? '<span class="st-pill st-pill-ok">' + overrideCount + ' override(s)</span>'
+                            : '<span class="st-pill">Inheriting global</span>';
+                        const statusPill = p.Enabled
+                            ? '<span class="st-pill st-pill-ok">Enabled</span>'
+                            : '<span class="st-pill">Disabled</span>';
+                        const shouldOpen = openIndex === idx ? ' open' : '';
+                        const p1ThinkVal = p.Pass1ThinkingLevelOverride != null && p.Pass1ThinkingLevelOverride !== ''
+                            ? String(p.Pass1ThinkingLevelOverride).toLowerCase()
+                            : (p.DisablePass1ThinkingOverride === true ? 'off' : (p.DisablePass1ThinkingOverride === false ? 'default' : ''));
+                        const p2ThinkVal = p.Pass2ThinkingLevelOverride != null && p.Pass2ThinkingLevelOverride !== ''
+                            ? String(p.Pass2ThinkingLevelOverride).toLowerCase()
+                            : (p.DisablePass2ThinkingOverride === true ? 'off' : (p.DisablePass2ThinkingOverride === false ? 'default' : ''));
+
+                        return '<details class="st-entity-card" data-profile-idx="' + idx + '"' + shouldOpen + '>' +
+                            '<summary>' +
+                                '<span>' + escapeHtml(p.DisplayName || p.Locale || 'New profile') + '</span>' +
+                                '<span class="st-summary-meta">' +
+                                    statusPill +
+                                    '<span class="st-pill">' + escapeHtml(p.Locale || '—') + '</span>' +
+                                    (p.Bilingual ? '<span class="st-pill">Bilingual</span>' : '') +
+                                '</span>' +
+                            '</summary>' +
+                            '<div class="st-entity-body">' +
+                                '<div class="st-item-head">' +
+                                    '<label class="st-check-row" style="margin:0;">' +
+                                        '<input type="checkbox" class="stp-enabled"' + (p.Enabled ? ' checked' : '') + ' />' +
+                                        '<span>Enable this profile</span>' +
+                                    '</label>' +
+                                    '<button type="button" class="st-btn st-btn-sm st-btn-danger stp-remove">Remove</button>' +
+                                '</div>' +
+                                '<div class="st-grid st-grid-2">' +
+                                    '<div class="st-field"><label>Display name</label><input type="text" class="stp-display" value="' + escapeHtml(p.DisplayName) + '" /></div>' +
+                                    '<div class="st-field"><label>Locale</label>' + buildComboSelectHtml('stp-locale-sel', 'stp-locale-cus', LOCALE_OPTIONS, p.Locale || 'zh-HK', 'e.g. zh-HK') + '</div>' +
+                                    '<div class="st-field"><label>Register / style</label>' + buildComboSelectHtml('stp-reg-sel', 'stp-reg-cus', REGISTER_OPTIONS, p.Register || 'written-subtitle', 'e.g. written-subtitle') + '</div>' +
+                                    '<div class="st-field"><label>Script post-normalizer</label>' + buildComboSelectHtml('stp-norm-sel', 'stp-norm-cus', NORMALIZER_OPTIONS, p.PostNormalizer || 'none', 'e.g. opencc:s2t+t2hk') + '</div>' +
+                                    '<div class="st-field"><label>Proper-noun naming policy</label><select class="stp-policy">' +
+                                        '<option value="hybrid"' + (p.NamingPolicy === 'hybrid' ? ' selected' : '') + '>Hybrid (official localized + source fallback)</option>' +
+                                        '<option value="localize-all"' + (p.NamingPolicy === 'localize-all' ? ' selected' : '') + '>Localize all names</option>' +
+                                        '<option value="keep-source"' + (p.NamingPolicy === 'keep-source' ? ' selected' : '') + '>Keep original source names</option>' +
+                                    '</select></div>' +
+                                    '<div class="st-field"><label>Template sharing (swap group)</label>' + buildComboSelectHtml('stp-swap-sel', 'stp-swap-cus', SWAP_GROUP_OPTIONS, p.SwapGroup || '', 'Group slug or leave blank') + '</div>' +
+                                '</div>' +
+                                '<div class="st-field">' +
+                                    '<div class="st-field-head">' +
+                                        '<label>Style notes (guides LLM phrasing &amp; tone)</label>' +
+                                        '<button type="button" class="st-btn st-btn-sm st-expand-btn" data-title="' + escapeHtml((p.DisplayName || p.Locale || 'Profile') + ' — Style notes') + '">Expand editor</button>' +
+                                    '</div>' +
+                                    '<textarea class="stp-notes" placeholder="Describe desired phrasing, written vs spoken register, tone…">' + escapeHtml(p.StyleNotes) + '</textarea>' +
+                                '</div>' +
+                                '<label class="st-check-row"><input type="checkbox" class="stp-bilingual"' + (p.Bilingual ? ' checked' : '') + ' /><span>Bilingual output (Target stacked over Source, zero extra LLM cost)</span></label>' +
+                                '<label class="st-check-row"><input type="checkbox" class="stp-stripsdh"' + (p.StripSdhCues !== false ? ' checked' : '') + ' /><span>Strip non-spoken SDH brackets on output (keeps sung ♪ lyrics)</span></label>' +
+                                '<details class="st-advanced">' +
+                                    '<summary><span>Profile ID &amp; metadata lookup (auto-filled by presets)</span><span class="st-pill">' + escapeHtml(p.Id || 'auto') + '</span></summary>' +
+                                    '<div class="st-advanced-body">' +
+                                        '<div class="st-grid st-grid-2">' +
+                                            '<div class="st-field"><label>Profile ID</label><input type="text" class="stp-id" value="' + escapeHtml(p.Id) + '" /></div>' +
+                                            '<div class="st-field"><label>TMDb language</label><input type="text" class="stp-tmdb" value="' + escapeHtml(p.TmdbLanguage) + '" placeholder="zh-HK" /></div>' +
+                                            '<div class="st-field"><label>Wikipedia site</label><input type="text" class="stp-wikisite" value="' + escapeHtml(p.WikipediaSite) + '" placeholder="zhwiki" /></div>' +
+                                            '<div class="st-field"><label>Wikipedia variant</label><input type="text" class="stp-wikivar" value="' + escapeHtml(p.WikipediaVariant) + '" placeholder="zh-hk" /></div>' +
+                                        '</div>' +
+                                    '</div>' +
+                                '</details>' +
+                                '<details class="st-advanced">' +
+                                    '<summary><span>Advanced LLM &amp; prompt overrides</span>' + overrideBadge + '</summary>' +
+                                    '<div class="st-advanced-body">' +
+                                        '<p class="st-help" style="margin-top:0;">Leave any field blank to inherit the global setting.</p>' +
+                                        '<div class="st-grid st-grid-2">' +
+                                            '<div class="st-field"><label>LLM Base URL override</label><input type="url" class="stp-ov-baseurl" value="' + escapeHtml(p.LlmBaseUrlOverride || '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>LLM Model ID override</label><input type="text" class="stp-ov-model" value="' + escapeHtml(p.LlmModelOverride || '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>LLM API key override</label><input type="password" autocomplete="off" class="stp-ov-apikey" value="' + escapeHtml(p.LlmApiKeyOverride || '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>Temperature override</label><input type="number" step="0.05" min="0" max="1.5" class="stp-ov-temp" value="' + (p.LlmTemperatureOverride != null ? escapeHtml(p.LlmTemperatureOverride) : '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>Pass 1 Base URL override</label><input type="url" class="stp-ov-p1url" value="' + escapeHtml(p.Pass1BaseUrlOverride || '') + '" placeholder="Inherit profile / global" /></div>' +
+                                            '<div class="st-field"><label>Pass 1 Model ID override</label><input type="text" class="stp-ov-p1model" value="' + escapeHtml(p.Pass1ModelOverride || '') + '" placeholder="Inherit profile / global" /></div>' +
+                                            '<div class="st-field"><label>Pass 1 API key override</label><input type="password" autocomplete="off" class="stp-ov-p1key" value="' + escapeHtml(p.Pass1ApiKeyOverride || '') + '" placeholder="Inherit profile / global" /></div>' +
+                                            '<div class="st-field"><label>Scene window size (20–80)</label><input type="number" min="20" max="80" class="stp-ov-window" value="' + (p.SceneWindowSizeOverride != null ? escapeHtml(p.SceneWindowSizeOverride) : '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>Context overlap (0–15)</label><input type="number" min="0" max="15" class="stp-ov-overlap" value="' + (p.SceneContextOverlapOverride != null ? escapeHtml(p.SceneContextOverlapOverride) : '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>Pass 1 sample lines (20–500)</label><input type="number" min="20" max="500" class="stp-ov-sample" value="' + (p.Pass1SampleLinesOverride != null ? escapeHtml(p.Pass1SampleLinesOverride) : '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>Pass 1 glossary cap (10–200)</label><input type="number" min="10" max="200" class="stp-ov-p1cap" value="' + (p.Pass1GlossaryCapOverride != null ? escapeHtml(p.Pass1GlossaryCapOverride) : '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>Pass 2 glossary cap (10–150)</label><input type="number" min="10" max="150" class="stp-ov-p2cap" value="' + (p.Pass2GlossaryCapOverride != null ? escapeHtml(p.Pass2GlossaryCapOverride) : '') + '" placeholder="Inherit global" /></div>' +
+                                            '<div class="st-field"><label>Pass 1 thinking level</label><select class="stp-ov-p1think">' + buildThinkingOverrideOptions(p1ThinkVal) + '</select></div>' +
+                                            '<div class="st-field"><label>Pass 2 thinking level</label><select class="stp-ov-p2think">' + buildThinkingOverrideOptions(p2ThinkVal) + '</select></div>' +
+                                        '</div>' +
+                                        '<div class="st-field"><div class="st-field-head"><label>Pass 1 system prompt override</label><button type="button" class="st-btn st-btn-sm st-expand-btn" data-title="Profile Pass 1 prompt override">Expand editor</button></div><textarea class="stp-ov-p1prompt st-textarea-lg" placeholder="Inherit global / built-in default…">' + escapeHtml(p.Pass1SystemPromptOverride || '') + '</textarea></div>' +
+                                        '<div class="st-field"><div class="st-field-head"><label>Pass 2 system prompt override</label><button type="button" class="st-btn st-btn-sm st-expand-btn" data-title="Profile Pass 2 prompt override">Expand editor</button></div><textarea class="stp-ov-p2prompt st-textarea-lg" placeholder="Inherit global / built-in default…">' + escapeHtml(p.Pass2SystemPromptOverride || '') + '</textarea></div>' +
+                                    '</div>' +
+                                '</details>' +
+                            '</div>' +
+                        '</details>';
+                    }).join('');
+
+                    list.querySelectorAll('[data-profile-idx]').forEach(function (card) {
+                        [
+                            ['.stp-locale-sel', '.stp-locale-cus'],
+                            ['.stp-reg-sel', '.stp-reg-cus'],
+                            ['.stp-norm-sel', '.stp-norm-cus'],
+                            ['.stp-swap-sel', '.stp-swap-cus']
+                        ].forEach(function (pair) {
+                            const sel = card.querySelector(pair[0]);
+                            const cus = card.querySelector(pair[1]);
+                            if (!sel || !cus) return;
+                            sel.addEventListener('change', function () {
+                                cus.style.display = sel.value === '__custom__' ? 'block' : 'none';
+                                if (sel.value === '__custom__') cus.focus();
+                            });
+                        });
+                    });
+
+                    list.querySelectorAll('.stp-remove').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            const idx = parseInt(btn.closest('[data-profile-idx]').getAttribute('data-profile-idx'), 10);
+                            currentConfig.TargetProfiles = collectProfilesFromDom();
+                            currentConfig.TargetProfiles.splice(idx, 1);
+                            renderProfiles(currentConfig.TargetProfiles);
+                        });
+                    });
+                }
+
+                function optionalStr(val) {
+                    const s = String(val || '').trim();
+                    return s ? s : null;
+                }
+
+                function optionalInt(val) {
+                    const s = String(val == null ? '' : val).trim();
+                    if (!s) return null;
+                    const n = parseInt(s, 10);
+                    return isNaN(n) ? null : n;
+                }
+
+                function optionalFloat(val) {
+                    const s = String(val == null ? '' : val).trim();
+                    if (!s) return null;
+                    const n = parseFloat(s);
+                    return isNaN(n) ? null : n;
+                }
+
+                function collectProfilesFromDom() {
+                    const items = page.querySelectorAll('#stProfilesList [data-profile-idx]');
+                    const result = [];
+                    items.forEach(function (el) {
+                        result.push({
+                            Id: el.querySelector('.stp-id').value.trim(),
+                            DisplayName: el.querySelector('.stp-display').value.trim(),
+                            Enabled: el.querySelector('.stp-enabled').checked,
+                            Locale: readComboValue(el, '.stp-locale-sel', '.stp-locale-cus'),
+                            Register: readComboValue(el, '.stp-reg-sel', '.stp-reg-cus') || 'written-subtitle',
+                            SwapGroup: readComboValue(el, '.stp-swap-sel', '.stp-swap-cus'),
+                            PostNormalizer: readComboValue(el, '.stp-norm-sel', '.stp-norm-cus') || 'none',
+                            NamingPolicy: el.querySelector('.stp-policy').value,
+                            TmdbLanguage: el.querySelector('.stp-tmdb').value.trim(),
+                            WikipediaSite: el.querySelector('.stp-wikisite').value.trim(),
+                            WikipediaVariant: el.querySelector('.stp-wikivar').value.trim(),
+                            StyleNotes: el.querySelector('.stp-notes').value.trim(),
+                            Bilingual: el.querySelector('.stp-bilingual').checked,
+                            StripSdhCues: el.querySelector('.stp-stripsdh').checked,
+                            LlmBaseUrlOverride: optionalStr(el.querySelector('.stp-ov-baseurl').value),
+                            LlmApiKeyOverride: optionalStr(el.querySelector('.stp-ov-apikey').value),
+                            LlmModelOverride: optionalStr(el.querySelector('.stp-ov-model').value),
+                            Pass1BaseUrlOverride: optionalStr(el.querySelector('.stp-ov-p1url').value),
+                            Pass1ApiKeyOverride: optionalStr(el.querySelector('.stp-ov-p1key').value),
+                            Pass1ModelOverride: optionalStr(el.querySelector('.stp-ov-p1model').value),
+                            LlmTemperatureOverride: optionalFloat(el.querySelector('.stp-ov-temp').value),
+                            SceneWindowSizeOverride: optionalInt(el.querySelector('.stp-ov-window').value),
+                            SceneContextOverlapOverride: optionalInt(el.querySelector('.stp-ov-overlap').value),
+                            Pass1SampleLinesOverride: optionalInt(el.querySelector('.stp-ov-sample').value),
+                            Pass1GlossaryCapOverride: optionalInt(el.querySelector('.stp-ov-p1cap').value),
+                            Pass2GlossaryCapOverride: optionalInt(el.querySelector('.stp-ov-p2cap').value),
+                            Pass1SystemPromptOverride: optionalStr(el.querySelector('.stp-ov-p1prompt').value),
+                            Pass2SystemPromptOverride: optionalStr(el.querySelector('.stp-ov-p2prompt').value),
+                            Pass1ThinkingLevelOverride: optionalStr(el.querySelector('.stp-ov-p1think').value),
+                            Pass2ThinkingLevelOverride: optionalStr(el.querySelector('.stp-ov-p2think').value),
+                            DisablePass1ThinkingOverride: null,
+                            DisablePass2ThinkingOverride: null
+                        });
+                    });
+                    return result;
+                }
+
+                async function savePluginConfiguration() {
+                    if (!currentConfig) return;
+                    currentConfig.Enabled = page.querySelector('#stEnabled').checked;
+                    const trackSelVal = page.querySelector('#stTrackLabelSelect').value;
+                    currentConfig.VirtualTrackLabelTemplate = (trackSelVal === '__custom__'
+                        ? page.querySelector('#stTrackLabelCustom').value.trim()
+                        : trackSelVal) || '{DisplayName} (LLM)';
+                    currentConfig.SourceSelectionMode = page.querySelector('#stSourceMode').value;
+                    currentConfig.PreferredSourceLanguages = sourceLangsState.slice();
+                    currentConfig.PreferSdhInput = page.querySelector('#stPreferSdh').checked;
+                    currentConfig.PreferTranslatedTrackAsDefault = page.querySelector('#stPreferDefault').checked;
+                    currentConfig.EnableDiskCache = page.querySelector('#stDiskCache').checked;
+
+                    currentConfig.LlmBaseUrl = page.querySelector('#stLlmBaseUrl').value.trim();
+                    currentConfig.LlmModel = readModelSelect(page.querySelector('#stLlmModelSelect'), page.querySelector('#stLlmModelCustom'));
+                    currentConfig.LlmApiKey = page.querySelector('#stLlmApiKey').value;
+                    currentConfig.LlmTimeoutSeconds = parseInt(page.querySelector('#stLlmTimeout').value, 10) || 180;
+                    currentConfig.Pass1BaseUrl = page.querySelector('#stPass1BaseUrl').value.trim();
+                    currentConfig.Pass1Model = readModelSelect(page.querySelector('#stPass1ModelSelect'), page.querySelector('#stPass1ModelCustom'));
+                    currentConfig.Pass1ApiKey = page.querySelector('#stPass1ApiKey').value;
+                    currentConfig.LlmTemperature = parseFloat(page.querySelector('#stTemperature').value);
+                    if (isNaN(currentConfig.LlmTemperature)) currentConfig.LlmTemperature = 0.25;
+                    currentConfig.SceneWindowSize = parseInt(page.querySelector('#stWindowSize').value, 10) || 50;
+                    currentConfig.SceneContextOverlap = parseInt(page.querySelector('#stOverlap').value, 10);
+                    if (isNaN(currentConfig.SceneContextOverlap)) currentConfig.SceneContextOverlap = 8;
+                    currentConfig.Pass1ThinkingLevel = page.querySelector('#stPass1Thinking').value;
+                    currentConfig.Pass2ThinkingLevel = page.querySelector('#stPass2Thinking').value;
+                    currentConfig.DisablePass1Thinking = currentConfig.Pass1ThinkingLevel === 'off';
+                    currentConfig.DisablePass2Thinking = currentConfig.Pass2ThinkingLevel === 'off';
+                    currentConfig.EnableLlmDebugLog = page.querySelector('#stEnableLlmDebugLog').checked;
+                    currentConfig.LlmDebugLogRetentionDays = parseInt(page.querySelector('#stLlmDebugRetention').value, 10) || 3;
+                    currentConfig.Pass1SampleLines = parseInt(page.querySelector('#stPass1SampleLines').value, 10) || builtInDefaults.pass1SampleLines;
+                    currentConfig.Pass1GlossaryCap = parseInt(page.querySelector('#stPass1GlossaryCap').value, 10) || builtInDefaults.pass1GlossaryCap;
+                    currentConfig.Pass2GlossaryCap = parseInt(page.querySelector('#stPass2GlossaryCap').value, 10) || builtInDefaults.pass2GlossaryCap;
+                    currentConfig.Pass1SystemPrompt = page.querySelector('#stPass1Prompt').value.trim();
+                    currentConfig.Pass2SystemPrompt = page.querySelector('#stPass2Prompt').value.trim();
+
+                    currentConfig.EnableWikipediaLookup = page.querySelector('#stEnableWiki').checked;
+                    currentConfig.TmdbApiKey = page.querySelector('#stTmdbKey').value;
+                    currentConfig.TmdbFallbackLanguages = tmdbLangsState.slice();
+
+                    currentConfig.AutoTranslateOnLibraryAdd = page.querySelector('#stAutoOnAdd').checked;
+                    currentConfig.SkipIfTargetSubtitleExists = page.querySelector('#stSkipExisting').checked;
+                    currentConfig.AllowParallelSeriesEpisodes = page.querySelector('#stParallelSeries').checked;
+                    currentConfig.MaxEpisodesPerScheduledRun = parseInt(page.querySelector('#stMaxEpisodes').value, 10) || 0;
+                    currentConfig.MaxConcurrentJobs = parseInt(page.querySelector('#stMaxConcurrent').value, 10) || 1;
+                    currentConfig.AutoTranslateTags = autoTagsState.slice();
+                    currentConfig.AutoTranslateLibraryIds = Array.from(page.querySelectorAll('.st-lib-optin:checked')).map(function (c) { return c.value; });
+                    currentConfig.TargetProfiles = collectProfilesFromDom();
+
+                    if (window.ApiClient) {
+                        await window.ApiClient.updatePluginConfiguration(PLUGIN_ID, currentConfig);
+                    }
+                    populateProfileSelects(currentConfig.TargetProfiles);
+                    renderProfiles(currentConfig.TargetProfiles);
+                    showGlobalFeedback('Settings saved.', false);
+                    loadStatus();
+                }
+
+                // --- Regional terms (structured chips + locale rows, zero raw syntax) ---
+                async function loadRegionalTerms() {
+                    const el = page.querySelector('#stRegionalTermsList');
+                    el.className = 'st-loading';
+                    el.textContent = 'Loading regional terms…';
+                    try {
+                        regionalTermsState = await apiFetch('regional-terms');
+                        renderRegionalTerms();
+                    } catch (err) {
+                        el.className = 'st-empty';
+                        el.innerHTML = 'Could not load regional terms: ' + escapeHtml(err.message) +
+                            ' <button type="button" class="st-btn" id="stRetryTermsBtn">Retry</button>';
+                        el.querySelector('#stRetryTermsBtn').addEventListener('click', loadRegionalTerms);
+                    }
+                }
+
+                function renderRegionalTerms() {
+                    const el = page.querySelector('#stRegionalTermsList');
+                    const terms = regionalTermsState.terms || [];
+                    if (terms.length === 0) {
+                        el.className = 'st-empty';
+                        el.textContent = 'No custom regional term overrides yet. Tap Add regional term to define one.';
+                        return;
+                    }
+                    el.className = '';
+                    el.innerHTML = terms.map(function (t, idx) {
+                        const matches = t.matches || [];
+                        const replEntries = Object.keys(t.replacements || {}).map(function (k) { return [k, t.replacements[k]]; });
+                        if (replEntries.length === 0) {
+                            const defaultLoc = (getKnownLocales()[0] || ['zh-HK'])[0];
+                            replEntries.push([defaultLoc, '']);
+                        }
+                        const chipsHtml = matches.length === 0
+                            ? '<span class="st-help" style="margin:0;">No match words yet.</span>'
+                            : matches.map(function (w, mi) {
+                                return '<span class="st-chip"><span>' + escapeHtml(w) + '</span>' +
+                                    '<button type="button" class="st-chip-x stt-match-rm" data-match-idx="' + mi + '" aria-label="Remove ' + escapeHtml(w) + '">×</button></span>';
+                            }).join('');
+                        const rowsHtml = replEntries.map(function (pair, ri) {
+                            return '<div class="st-kv-row st-kv-row-2 stt-repl-row" data-repl-idx="' + ri + '">' +
+                                '<select class="stt-repl-loc" aria-label="Target locale">' + buildLocaleSelectOptions(pair[0]) + '</select>' +
+                                '<input type="text" class="stt-repl-val" value="' + escapeHtml(pair[1]) + '" placeholder="Replacement word (e.g. 士多啤梨)" />' +
+                                '<button type="button" class="st-btn st-btn-sm st-btn-danger stt-repl-rm" aria-label="Remove locale row">Remove</button>' +
+                            '</div>';
+                        }).join('');
+
+                        return '<div class="st-list-item" data-term-idx="' + idx + '">' +
+                            '<div class="st-item-head">' +
+                                '<strong>Term rule #' + (idx + 1) + '</strong>' +
+                                '<button type="button" class="st-btn st-btn-sm st-btn-danger stt-remove">Remove rule</button>' +
+                            '</div>' +
+                            '<div class="st-field">' +
+                                '<label>Words to match</label>' +
+                                '<div class="st-chip-list">' + chipsHtml + '</div>' +
+                                '<div class="st-row-inline">' +
+                                    '<input type="text" class="st-grow stt-match-input" placeholder="Type word (e.g. 草莓) and tap Add" />' +
+                                    '<button type="button" class="st-btn st-btn-sm stt-match-add">Add word</button>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="st-sublist">' +
+                                '<div class="st-sublist-title">Replace with (by locale)</div>' +
+                                '<div class="stt-repl-list">' + rowsHtml + '</div>' +
+                                '<button type="button" class="st-btn st-btn-sm stt-repl-add">+ Add locale</button>' +
+                            '</div>' +
+                        '</div>';
+                    }).join('');
+
+                    el.querySelectorAll('[data-term-idx]').forEach(function (card) {
+                        const idx = parseInt(card.getAttribute('data-term-idx'), 10);
+
+                        card.querySelector('.stt-remove').addEventListener('click', function () {
+                            regionalTermsState.terms = collectRegionalTermsFromDom();
+                            regionalTermsState.terms.splice(idx, 1);
+                            renderRegionalTerms();
+                        });
+
+                        function addMatchWord() {
+                            const inp = card.querySelector('.stt-match-input');
+                            const word = inp.value.trim();
+                            if (!word) return;
+                            regionalTermsState.terms = collectRegionalTermsFromDom();
+                            if (regionalTermsState.terms[idx].matches.indexOf(word) < 0) {
+                                regionalTermsState.terms[idx].matches.push(word);
+                            }
+                            renderRegionalTerms();
+                        }
+
+                        card.querySelector('.stt-match-add').addEventListener('click', addMatchWord);
+                        card.querySelector('.stt-match-input').addEventListener('keydown', function (ev) {
+                            if (ev.key === 'Enter') { ev.preventDefault(); addMatchWord(); }
+                        });
+
+                        card.querySelectorAll('.stt-match-rm').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                const mi = parseInt(btn.getAttribute('data-match-idx'), 10);
+                                regionalTermsState.terms = collectRegionalTermsFromDom();
+                                regionalTermsState.terms[idx].matches.splice(mi, 1);
+                                renderRegionalTerms();
+                            });
+                        });
+
+                        card.querySelector('.stt-repl-add').addEventListener('click', function () {
+                            const listEl = card.querySelector('.stt-repl-list');
+                            const used = new Set(Array.from(listEl.querySelectorAll('.stt-repl-loc')).map(function (s) { return s.value; }));
+                            const nextLoc = (getKnownLocales().find(function (o) { return !used.has(o[0]); }) || ['zh-HK'])[0];
+                            const row = document.createElement('div');
+                            row.className = 'st-kv-row st-kv-row-2 stt-repl-row';
+                            row.innerHTML =
+                                '<select class="stt-repl-loc" aria-label="Target locale">' + buildLocaleSelectOptions(nextLoc) + '</select>' +
+                                '<input type="text" class="stt-repl-val" value="" placeholder="Replacement word" />' +
+                                '<button type="button" class="st-btn st-btn-sm st-btn-danger stt-repl-rm">Remove</button>';
+                            row.querySelector('.stt-repl-rm').addEventListener('click', function () { row.remove(); });
+                            listEl.appendChild(row);
+                        });
+
+                        card.querySelectorAll('.stt-repl-rm').forEach(function (btn) {
+                            btn.addEventListener('click', function () { btn.closest('.stt-repl-row').remove(); });
+                        });
+                    });
+                }
+
+                function collectRegionalTermsFromDom() {
+                    const cards = page.querySelectorAll('#stRegionalTermsList [data-term-idx]');
+                    const prevTerms = regionalTermsState.terms || [];
+                    const terms = [];
+                    cards.forEach(function (card, idx) {
+                        const prev = prevTerms[idx] || {};
+                        const matches = Array.from(card.querySelectorAll('.st-chip > span')).map(function (s) { return s.textContent.trim(); }).filter(Boolean);
+                        const pendingInput = card.querySelector('.stt-match-input');
+                        if (pendingInput && pendingInput.value.trim() && matches.indexOf(pendingInput.value.trim()) < 0) {
+                            matches.push(pendingInput.value.trim());
+                        }
+                        const repl = {};
+                        card.querySelectorAll('.stt-repl-row').forEach(function (row) {
+                            const loc = row.querySelector('.stt-repl-loc').value.trim();
+                            const val = row.querySelector('.stt-repl-val').value.trim();
+                            if (loc && val) repl[loc] = val;
+                        });
+                        terms.push({ id: prev.id || '', matches: matches, replacements: repl, notes: prev.notes || '' });
+                    });
+                    return terms;
+                }
+
+                // --- Queue & Library Search ---
+                async function searchLibraryItems() {
+                    const resultsEl = page.querySelector('#stSearchResults');
+                    const q = page.querySelector('#stBrowseQuery').value.trim();
+                    resultsEl.innerHTML = '<div class="st-loading">Searching Jellyfin library…</div>';
+                    try {
+                        const items = await apiFetch('items?query=' + encodeURIComponent(q) + '&limit=30');
+                        if (!items || items.length === 0) {
+                            resultsEl.innerHTML = '<div class="st-empty">No matching movies, series, seasons, or episodes found.</div>';
+                            return;
+                        }
+                        resultsEl.innerHTML = items.map(function (it) {
+                            const subtitle = [it.type, it.seriesName, it.seasonNumber != null ? ('S' + it.seasonNumber + (it.episodeNumber != null ? 'E' + it.episodeNumber : '')) : null, it.year].filter(Boolean).join(' - ');
+                            const ready = (it.translatedTemplates && it.translatedTemplates.length > 0)
+                                ? '<span class="st-pill st-pill-ok">Translated</span>'
+                                : '';
+                            return '<div class="st-list-item">' +
+                                '<div class="st-item-head">' +
+                                    '<div><strong>' + escapeHtml(it.name) + '</strong><div class="st-help">' + escapeHtml(subtitle) + '</div></div>' +
+                                    ready +
+                                '</div>' +
+                                '<div class="st-actions">' +
+                                    '<button type="button" class="st-btn st-btn-primary st-enqueue-btn" data-id="' + escapeHtml(it.id) + '">Translate</button>' +
+                                    ((it.type === 'Movie' || it.type === 'Episode') && ready
+                                        ? '<button type="button" class="st-btn st-export-btn" data-id="' + escapeHtml(it.id) + '">Export .srt</button>'
+                                        : '') +
+                                '</div>' +
+                            '</div>';
+                        }).join('');
+
+                        resultsEl.querySelectorAll('.st-enqueue-btn').forEach(function (btn) {
+                            btn.addEventListener('click', async function () {
+                                const profileId = page.querySelector('#stJobProfileSelect').value;
+                                const force = page.querySelector('#stForceRetranslate').checked;
+                                try {
+                                    const res = await apiFetch('jobs/enqueue', {
+                                        method: 'POST',
+                                        body: { itemId: btn.getAttribute('data-id'), profileIds: [profileId], forceRetranslate: force }
+                                    });
+                                    showGlobalFeedback('Queued ' + res.enqueuedCount + ' translation job(s).', false);
+                                    loadJobs();
+                                    loadStatus();
+                                } catch (err) {
+                                    showGlobalFeedback('Failed to queue job: ' + err.message, true);
+                                }
+                            });
+                        });
+
+                        resultsEl.querySelectorAll('.st-export-btn').forEach(function (btn) {
+                            btn.addEventListener('click', async function () {
+                                const profileId = page.querySelector('#stJobProfileSelect').value;
+                                try {
+                                    const res = await apiFetch('export', {
+                                        method: 'POST',
+                                        body: { itemId: btn.getAttribute('data-id'), profileId: profileId }
+                                    });
+                                    showGlobalFeedback('Exported sidecar to ' + res.exportedPath, false);
+                                } catch (err) {
+                                    showGlobalFeedback('Export failed: ' + err.message, true);
+                                }
+                            });
+                        });
+                    } catch (err) {
+                        resultsEl.innerHTML = '<div class="st-empty">Search failed: ' + escapeHtml(err.message) +
+                            ' <button type="button" class="st-btn" id="stRetrySearchBtn">Retry</button></div>';
+                        resultsEl.querySelector('#stRetrySearchBtn').addEventListener('click', searchLibraryItems);
+                    }
+                }
+
+                async function loadJobs() {
+                    const list = page.querySelector('#stJobsList');
+                    list.className = 'st-loading';
+                    list.textContent = 'Loading jobs…';
+                    try {
+                        const jobs = await apiFetch('jobs');
+                        if (!jobs || jobs.length === 0) {
+                            list.className = 'st-empty';
+                            list.textContent = 'No translation jobs yet. Search for a show above to start one.';
+                            return;
+                        }
+                        list.className = '';
+                        const statusNames = ['Queued', 'Running', 'Completed', 'Completed with warnings', 'Failed', 'Cancelled'];
+                        list.innerHTML = jobs.map(function (j) {
+                            const statusText = typeof j.status === 'number' ? (statusNames[j.status] || 'Unknown') : String(j.status);
+                            const pillClass = statusText.indexOf('Fail') === 0 ? 'st-pill-err'
+                                : statusText.indexOf('warn') >= 0 ? 'st-pill-warn'
+                                : (statusText === 'Completed' || statusText === 'Running') ? 'st-pill-ok' : '';
+                            const pct = j.totalWindows > 0 ? Math.min(100, Math.round((j.completedWindows / j.totalWindows) * 100)) : (statusText === 'Completed' ? 100 : 0);
+                            const u = j.usage;
+                            const usageLine = (u && u.totalTokens > 0)
+                                ? '<div class="st-help">Tokens: ' + formatTokens(u.totalTokens) + ' (in ' + formatTokens(u.promptTokens) + ', out ' + formatTokens(u.completionTokens) + (u.reasoningTokens > 0 ? ', thinking ' + formatTokens(u.reasoningTokens) : '') + ', ' + u.llmCalls + ' calls)</div>'
+                                : '';
+                            return '<div class="st-list-item">' +
+                                '<div class="st-item-head">' +
+                                    '<strong>' + escapeHtml(j.itemTitle || j.itemId) + '</strong>' +
+                                    '<span class="st-pill ' + pillClass + '">' + escapeHtml(statusText) + '</span>' +
+                                '</div>' +
+                                '<div class="st-help">Profile: ' + escapeHtml(j.profileId) + ' | Stage: ' + escapeHtml(j.stage) + ' | Trigger: ' + escapeHtml(j.triggerSource) + '</div>' +
+                                usageLine +
+                                '<div class="st-progress-track"><div class="st-progress-fill" style="width:' + pct + '%;"></div></div>' +
+                                (j.errorMessage ? '<div class="st-help" style="color:var(--st-err);">' + escapeHtml(j.errorMessage) + '</div>' : '') +
+                                (j.warnings && j.warnings.length ? '<div class="st-help" style="color:var(--st-warn);">Warnings: ' + escapeHtml(j.warnings.join(' | ')) + '</div>' : '') +
+                                '<div class="st-actions">' +
+                                    (statusText === 'Failed' || statusText === 'Cancelled' ? '<button type="button" class="st-btn st-job-retry" data-job="' + escapeHtml(j.jobId) + '">Retry</button>' : '') +
+                                    (statusText === 'Queued' || statusText === 'Running' ? '<button type="button" class="st-btn st-btn-danger st-job-cancel" data-job="' + escapeHtml(j.jobId) + '">Cancel</button>' : '') +
+                                '</div>' +
+                            '</div>';
+                        }).join('');
+
+                        list.querySelectorAll('.st-job-retry').forEach(function (btn) {
+                            btn.addEventListener('click', async function () {
+                                await apiFetch('jobs/' + encodeURIComponent(btn.getAttribute('data-job')) + '/retry', { method: 'POST' });
+                                showGlobalFeedback('Job re-queued.', false);
+                                loadJobs();
+                                loadStatus();
+                            });
+                        });
+                        list.querySelectorAll('.st-job-cancel').forEach(function (btn) {
+                            btn.addEventListener('click', async function () {
+                                await apiFetch('jobs/' + encodeURIComponent(btn.getAttribute('data-job')) + '/cancel', { method: 'POST' });
+                                showGlobalFeedback('Cancellation requested.', false);
+                                loadJobs();
+                                loadStatus();
+                            });
+                        });
+                    } catch (err) {
+                        list.className = 'st-empty';
+                        list.innerHTML = 'Could not load jobs: ' + escapeHtml(err.message) +
+                            ' <button type="button" class="st-btn" id="stRetryJobsBtn">Retry</button>';
+                        list.querySelector('#stRetryJobsBtn').addEventListener('click', loadJobs);
+                    }
+                }
+
+                // --- Glossaries (searchable, filterable, collapsible, zero raw syntax) ---
+                async function loadGlossaries() {
+                    const list = page.querySelector('#stGlossariesList');
+                    list.className = 'st-loading';
+                    list.textContent = 'Loading glossaries…';
+                    try {
+                        const items = await apiFetch('glossaries');
+                        if (!items || items.length === 0) {
+                            list.className = 'st-empty';
+                            list.textContent = 'No glossaries yet. Glossaries are created automatically when you translate a movie or series.';
+                            return;
+                        }
+                        list.className = '';
+                        list.innerHTML = items.map(function (g) {
+                            return '<div class="st-list-item">' +
+                                '<div class="st-item-head">' +
+                                    '<div><strong>' + escapeHtml(g.displayTitle) + '</strong><div class="st-help">' + g.entryCount + ' entities, rev ' + g.version + '</div></div>' +
+                                    '<button type="button" class="st-btn st-open-glossary" data-key="' + escapeHtml(g.seriesKey) + '">Edit</button>' +
+                                '</div>' +
+                            '</div>';
+                        }).join('');
+
+                        list.querySelectorAll('.st-open-glossary').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                openGlossary(btn.getAttribute('data-key'));
+                            });
+                        });
+                    } catch (err) {
+                        list.className = 'st-empty';
+                        list.innerHTML = 'Could not load glossaries: ' + escapeHtml(err.message) +
+                            ' <button type="button" class="st-btn" id="stRetryGlossBtn">Retry</button>';
+                        list.querySelector('#stRetryGlossBtn').addEventListener('click', loadGlossaries);
+                    }
+                }
+
+                async function openGlossary(seriesKey) {
+                    try {
+                        const data = await apiFetch('glossaries/' + encodeURIComponent(seriesKey));
+                        activeGlossary = data.glossary;
+                        activeGlossaryEpisodes = data.episodes || [];
+                        selectedGlossaryEntries = new Set();
+                        glossaryFilterCat = 'all';
+                        glossaryFilterQuery = '';
+                        page.querySelector('#stGlossarySearch').value = '';
+                        page.querySelectorAll('#stGlossaryCategoryChips .st-filter-chip').forEach(function (c) {
+                            c.setAttribute('aria-pressed', c.getAttribute('data-cat') === 'all' ? 'true' : 'false');
+                        });
+
+                        page.querySelector('#stGlossaryEditorCard').style.display = 'block';
+                        page.querySelector('#stGlossaryEditorTitle').textContent = 'Glossary: ' + (activeGlossary.displayTitle || activeGlossary.seriesKey);
+                        page.querySelector('#stGlossaryTone').value = activeGlossary.toneNotes || '';
+                        renderGlossaryEntries();
+
+                        const previewCard = page.querySelector('#stPreviewCard');
+                        previewCard.style.display = 'block';
+                        const epSelect = page.querySelector('#stPreviewEpisode');
+                        epSelect.innerHTML = activeGlossaryEpisodes.length > 0
+                            ? activeGlossaryEpisodes.map(function (e) {
+                                return '<option value="' + escapeHtml(e.itemId) + '">' + escapeHtml(e.title) + ' (' + e.cueCount + ' cues)</option>';
+                            }).join('')
+                            : '<option value="">No translated episodes yet</option>';
+                        previewOffset = 0;
+                    } catch (err) {
+                        showGlobalFeedback('Could not open glossary: ' + err.message, true);
+                    }
+                }
+
+                function entryMatchesFilter(e) {
+                    if (glossaryFilterCat !== 'all' && (e.category || 'term') !== glossaryFilterCat) return false;
+                    if (!glossaryFilterQuery) return true;
+                    const q = glossaryFilterQuery.toLowerCase();
+                    if ((e.sourceName || '').toLowerCase().indexOf(q) >= 0) return true;
+                    if ((e.notes || '').toLowerCase().indexOf(q) >= 0) return true;
+                    const vals = e.values || {};
+                    for (const k in vals) {
+                        if (String(vals[k] || '').toLowerCase().indexOf(q) >= 0) return true;
+                    }
+                    const forms = e.forms || [];
+                    for (let i = 0; i < forms.length; i++) {
+                        if ((forms[i].source || '').toLowerCase().indexOf(q) >= 0) return true;
+                        const fv = forms[i].values || {};
+                        for (const fk in fv) {
+                            if (String(fv[fk] || '').toLowerCase().indexOf(q) >= 0) return true;
+                        }
+                    }
+                    return false;
+                }
+
+                function syncVisibleGlossaryEntriesToState() {
+                    if (!activeGlossary || !activeGlossary.entries) return;
+                    const cards = page.querySelectorAll('#stGlossaryEntriesList [data-entry-idx]');
+                    cards.forEach(function (card) {
+                        const idx = parseInt(card.getAttribute('data-entry-idx'), 10);
+                        const existing = activeGlossary.entries[idx];
+                        if (!existing) return;
+
+                        const values = {};
+                        card.querySelectorAll('.stg-val-row').forEach(function (row) {
+                            const loc = row.querySelector('.stg-val-loc').value.trim();
+                            const txt = row.querySelector('.stg-val-txt').value.trim();
+                            if (loc && txt) values[loc] = txt;
+                        });
+
+                        const formMap = {};
+                        const orderedFormKeys = [];
+                        card.querySelectorAll('.stg-form-row').forEach(function (row) {
+                            const src = row.querySelector('.stg-form-src').value.trim();
+                            const loc = row.querySelector('.stg-form-loc').value.trim();
+                            const txt = row.querySelector('.stg-form-txt').value.trim();
+                            const origKey = row.getAttribute('data-form-key') || '';
+                            if (!src) return;
+                            const key = origKey || makeSlug(src);
+                            if (!formMap[key]) {
+                                const prevForm = (existing.forms || []).find(function (pf) {
+                                    return (pf.key && pf.key === key) || (pf.source && pf.source.toLowerCase() === src.toLowerCase());
+                                }) || {};
+                                formMap[key] = { key: key, source: src, values: {}, provenance: prevForm.provenance || {} };
+                                orderedFormKeys.push(key);
+                            }
+                            if (loc && txt) formMap[key].values[loc] = txt;
+                        });
+
+                        existing.category = card.querySelector('.stg-cat').value;
+                        existing.sourceName = card.querySelector('.stg-src').value.trim();
+                        existing.notes = card.querySelector('.stg-notes').value.trim();
+                        existing.values = values;
+                        existing.forms = orderedFormKeys.map(function (k) { return formMap[k]; });
+                    });
+                }
+
+                function buildGlossaryValueRowHtml(loc, txt) {
+                    return '<div class="st-kv-row st-kv-row-2 stg-val-row">' +
+                        '<select class="stg-val-loc" aria-label="Locale">' + buildLocaleSelectOptions(loc) + '</select>' +
+                        '<input type="text" class="stg-val-txt" value="' + escapeHtml(txt || '') + '" placeholder="Localized name" />' +
+                        '<button type="button" class="st-btn st-btn-sm st-btn-danger stg-row-rm">Remove</button>' +
+                    '</div>';
+                }
+
+                function buildGlossaryFormRowHtml(fKey, fSrc, loc, txt) {
+                    return '<div class="st-kv-row st-kv-row-3 stg-form-row" data-form-key="' + escapeHtml(fKey || '') + '">' +
+                        '<input type="text" class="stg-form-src" value="' + escapeHtml(fSrc || '') + '" placeholder="Spoken form (e.g. Harry)" />' +
+                        '<select class="stg-form-loc" aria-label="Alias locale">' + buildLocaleSelectOptions(loc) + '</select>' +
+                        '<input type="text" class="stg-form-txt" value="' + escapeHtml(txt || '') + '" placeholder="Localized (e.g. 哈利)" />' +
+                        '<button type="button" class="st-btn st-btn-sm st-btn-danger stg-row-rm">Remove</button>' +
+                    '</div>';
+                }
+
+                function updateGlossaryBulkBar() {
+                    const count = selectedGlossaryEntries.size;
+                    const clearBtn = page.querySelector('#stGlossaryClearSelBtn');
+                    const delBtn = page.querySelector('#stGlossaryDeleteSelBtn');
+                    if (clearBtn) clearBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+                    if (delBtn) {
+                        delBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+                        delBtn.textContent = 'Delete selected (' + count + ')';
+                    }
+                }
+
+                function renderGlossaryEntries(openEntryIndex) {
+                    const container = page.querySelector('#stGlossaryEntriesList');
+                    const entries = (activeGlossary && activeGlossary.entries) || [];
+                    const catLabels = { char: 'Character', place: 'Place', org: 'Org', term: 'Term' };
+
+                    // Update category chip counts
+                    const counts = { all: entries.length, char: 0, place: 0, org: 0, term: 0 };
+                    entries.forEach(function (e) {
+                        const c = e.category || 'term';
+                        if (counts[c] != null) counts[c]++;
+                    });
+                    page.querySelectorAll('#stGlossaryCategoryChips .st-filter-chip').forEach(function (chip) {
+                        const c = chip.getAttribute('data-cat');
+                        const base = { all: 'All', char: 'Characters', place: 'Places', org: 'Organizations', term: 'Terms' }[c] || c;
+                        chip.textContent = base + ' (' + (counts[c] || 0) + ')';
+                    });
+
+                    if (entries.length === 0) {
+                        container.innerHTML = '<div class="st-empty">No entities in this glossary yet. Tap Add entity to create one.</div>';
+                        return;
+                    }
+
+                    const visiblePairs = [];
+                    entries.forEach(function (e, idx) {
+                        if (entryMatchesFilter(e)) visiblePairs.push([e, idx]);
+                    });
+
+                    if (visiblePairs.length === 0) {
+                        container.innerHTML = '<div class="st-empty">No entities match your filter.</div>';
+                        return;
+                    }
+
+                    const defaultLoc = (getKnownLocales()[0] || ['zh-HK'])[0];
+                    container.innerHTML = visiblePairs.map(function (pair) {
+                        const e = pair[0];
+                        const idx = pair[1];
+                        const valKeys = Object.keys(e.values || {});
+                        const primaryVal = valKeys.length > 0 ? e.values[valKeys[0]] : '';
+                        const valRowsHtml = valKeys.length > 0
+                            ? valKeys.map(function (k) { return buildGlossaryValueRowHtml(k, e.values[k]); }).join('')
+                            : buildGlossaryValueRowHtml(defaultLoc, '');
+
+                        const formRows = [];
+                        (e.forms || []).forEach(function (f) {
+                            const fKeys = Object.keys(f.values || {});
+                            if (fKeys.length === 0) {
+                                formRows.push(buildGlossaryFormRowHtml(f.key, f.source, defaultLoc, ''));
+                            } else {
+                                fKeys.forEach(function (fk) {
+                                    formRows.push(buildGlossaryFormRowHtml(f.key, f.source, fk, f.values[fk]));
+                                });
+                            }
+                        });
+                        const aliasCount = (e.forms || []).length;
+                        const shouldOpen = openEntryIndex === idx ? ' open' : '';
+                        const isChecked = selectedGlossaryEntries.has(e) ? ' checked' : '';
+
+                        return '<details class="st-entity-card" data-entry-idx="' + idx + '"' + shouldOpen + '>' +
+                            '<summary>' +
+                                '<span class="st-entity-head-left">' +
+                                    '<span class="st-select-wrap" title="Select for bulk delete">' +
+                                        '<input type="checkbox" class="stg-select" aria-label="Select ' + escapeHtml(e.sourceName || 'entity') + '"' + isChecked + ' />' +
+                                    '</span>' +
+                                    '<span>' + escapeHtml(e.sourceName || '(Unnamed entity)') + (primaryVal ? ' → ' + escapeHtml(primaryVal) : '') + '</span>' +
+                                '</span>' +
+                                '<span class="st-summary-meta">' +
+                                    '<span class="st-pill">' + escapeHtml(catLabels[e.category] || e.category || 'Term') + '</span>' +
+                                    (aliasCount > 0 ? '<span class="st-pill">' + aliasCount + (aliasCount === 1 ? ' alias' : ' aliases') + '</span>' : '') +
+                                '</span>' +
+                            '</summary>' +
+                            '<div class="st-entity-body">' +
+                                '<div class="st-grid st-grid-2">' +
+                                    '<div class="st-field"><label>Category</label><select class="stg-cat">' +
+                                        '<option value="char"' + (e.category === 'char' ? ' selected' : '') + '>Character</option>' +
+                                        '<option value="place"' + (e.category === 'place' ? ' selected' : '') + '>Place</option>' +
+                                        '<option value="org"' + (e.category === 'org' ? ' selected' : '') + '>Organization</option>' +
+                                        '<option value="term"' + (e.category === 'term' ? ' selected' : '') + '>Term / family / spell</option>' +
+                                    '</select></div>' +
+                                    '<div class="st-field"><label>Original source name</label><input type="text" class="stg-src" value="' + escapeHtml(e.sourceName) + '" placeholder="e.g. Harry Potter" /></div>' +
+                                '</div>' +
+                                '<div class="st-field"><label>Notes (optional)</label><input type="text" class="stg-notes" value="' + escapeHtml(e.notes) + '" placeholder="Role, context, or pronunciation hint" /></div>' +
+                                '<div class="st-sublist">' +
+                                    '<div class="st-sublist-title">Localized translations</div>' +
+                                    '<div class="stg-vals-list">' + valRowsHtml + '</div>' +
+                                    '<button type="button" class="st-btn st-btn-sm stg-val-add">+ Add translation</button>' +
+                                '</div>' +
+                                '<div class="st-sublist">' +
+                                    '<div class="st-sublist-title">Short names, surnames &amp; nicknames (optional)</div>' +
+                                    '<div class="stg-forms-list">' + (formRows.length ? formRows.join('') : '<div class="st-help" style="margin-bottom:8px;">No aliases yet — add short names like "Harry" → "哈利" or "Mr. Potter" → "波特先生".</div>') + '</div>' +
+                                    '<button type="button" class="st-btn st-btn-sm stg-form-add">+ Add alias</button>' +
+                                '</div>' +
+                                '<div class="st-item-head" style="margin-top:8px;">' +
+                                    '<span class="st-help">Token: <code>{{' + escapeHtml(e.category || 'term') + ':' + escapeHtml(e.id || 'auto') + '}}</code></span>' +
+                                    '<button type="button" class="st-btn st-btn-sm st-btn-danger stg-remove">Remove entity</button>' +
+                                '</div>' +
+                            '</div>' +
+                        '</details>';
+                    }).join('');
+
+                    container.querySelectorAll('[data-entry-idx]').forEach(function (card) {
+                        const idx = parseInt(card.getAttribute('data-entry-idx'), 10);
+                        const entryObj = entries[idx];
+
+                        const selWrap = card.querySelector('.st-select-wrap');
+                        const selBox = card.querySelector('.stg-select');
+                        if (selWrap) {
+                            selWrap.addEventListener('click', function (ev) { ev.stopPropagation(); });
+                        }
+                        if (selBox) {
+                            selBox.addEventListener('click', function (ev) { ev.stopPropagation(); });
+                            selBox.addEventListener('change', function () {
+                                if (selBox.checked) selectedGlossaryEntries.add(entryObj);
+                                else selectedGlossaryEntries.delete(entryObj);
+                                updateGlossaryBulkBar();
+                            });
+                        }
+
+                        card.querySelectorAll('.stg-row-rm').forEach(function (btn) {
+                            btn.addEventListener('click', function () { btn.closest('.st-kv-row').remove(); });
+                        });
+
+                        card.querySelector('.stg-val-add').addEventListener('click', function () {
+                            const listEl = card.querySelector('.stg-vals-list');
+                            const used = new Set(Array.from(listEl.querySelectorAll('.stg-val-loc')).map(function (s) { return s.value; }));
+                            const nextLoc = (getKnownLocales().find(function (o) { return !used.has(o[0]); }) || ['zh-HK'])[0];
+                            const tmp = document.createElement('div');
+                            tmp.innerHTML = buildGlossaryValueRowHtml(nextLoc, '');
+                            const row = tmp.firstElementChild;
+                            row.querySelector('.stg-row-rm').addEventListener('click', function () { row.remove(); });
+                            listEl.appendChild(row);
+                        });
+
+                        card.querySelector('.stg-form-add').addEventListener('click', function () {
+                            const listEl = card.querySelector('.stg-forms-list');
+                            const emptyHint = listEl.querySelector('.st-help');
+                            if (emptyHint) emptyHint.remove();
+                            const tmp = document.createElement('div');
+                            tmp.innerHTML = buildGlossaryFormRowHtml('', '', defaultLoc, '');
+                            const row = tmp.firstElementChild;
+                            row.querySelector('.stg-row-rm').addEventListener('click', function () { row.remove(); });
+                            listEl.appendChild(row);
+                            row.querySelector('.stg-form-src').focus();
+                        });
+
+                        card.querySelector('.stg-remove').addEventListener('click', function () {
+                            syncVisibleGlossaryEntriesToState();
+                            selectedGlossaryEntries.delete(entryObj);
+                            activeGlossary.entries.splice(idx, 1);
+                            renderGlossaryEntries();
+                        });
+                    });
+                    updateGlossaryBulkBar();
+                }
+
+                // --- Searchable, paginated Cue Preview ---
+                async function loadPreview(resetOffset) {
+                    if (resetOffset) previewOffset = 0;
+                    const out = page.querySelector('#stPreviewCues');
+                    const meta = page.querySelector('#stPreviewMeta');
+                    const prevBtn = page.querySelector('#stPreviewPrevBtn');
+                    const nextBtn = page.querySelector('#stPreviewNextBtn');
+                    const itemId = page.querySelector('#stPreviewEpisode').value;
+                    const profileId = page.querySelector('#stPreviewProfile').value;
+                    const limit = parseInt(page.querySelector('#stPreviewLimit').value, 10) || 50;
+                    const query = page.querySelector('#stPreviewSearch').value.trim();
+
+                    if (!itemId || !profileId) {
+                        out.innerHTML = '<div class="st-empty">Select a translated episode and target profile first.</div>';
+                        return;
+                    }
+                    out.innerHTML = '<div class="st-loading">Materializing preview…</div>';
+                    try {
+                        const url = 'preview?itemId=' + encodeURIComponent(itemId) +
+                            '&profileId=' + encodeURIComponent(profileId) +
+                            '&limit=' + limit +
+                            '&offset=' + previewOffset +
+                            (query ? '&query=' + encodeURIComponent(query) : '');
+                        const data = await apiFetch(url);
+                        const matched = data.matchedCues != null ? data.matchedCues : data.totalCues;
+                        if (!data.cues || data.cues.length === 0) {
+                            meta.textContent = query ? ('0 matches out of ' + data.totalCues + ' cues.') : '';
+                            prevBtn.style.display = 'none';
+                            nextBtn.style.display = 'none';
+                            out.innerHTML = '<div class="st-empty">No matching cues found.</div>';
+                            return;
+                        }
+                        const startNum = previewOffset + 1;
+                        const endNum = previewOffset + data.cues.length;
+                        meta.textContent = 'Showing ' + startNum + '–' + endNum + ' of ' + matched + ' matching cue(s) (' + data.totalCues + ' total).';
+                        prevBtn.style.display = previewOffset > 0 ? 'inline-flex' : 'none';
+                        nextBtn.style.display = endNum < matched ? 'inline-flex' : 'none';
+
+                        out.innerHTML = data.cues.map(function (c) {
+                            return '<div class="st-list-item">' +
+                                '<div class="st-item-head"><strong>#' + c.index + '</strong>' +
+                                (c.hasFallbackWarning ? '<span class="st-pill st-pill-warn">Fallback chunk</span>' : '') +
+                                '</div>' +
+                                '<div class="st-cue-pair">' +
+                                    '<div class="st-cue-box"><strong>Source</strong>\n' + escapeHtml(c.sourceText) + '</div>' +
+                                    '<div class="st-cue-box"><strong>Materialized</strong>\n' + escapeHtml(c.materializedText) + '</div>' +
+                                '</div>' +
+                            '</div>';
+                        }).join('');
+                    } catch (err) {
+                        out.innerHTML = '<div class="st-empty">Preview failed: ' + escapeHtml(err.message) +
+                            ' <button type="button" class="st-btn" id="stRetryPreviewBtn">Retry</button></div>';
+                        out.querySelector('#stRetryPreviewBtn').addEventListener('click', function () { loadPreview(false); });
+                    }
+                }
+
+                // --- Wire UI events ---
+                page.querySelectorAll('.st-tab-btn').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        switchTab(btn.getAttribute('data-tab'), true);
+                    });
+                });
+
+                page.querySelector('#stTrackLabelSelect').addEventListener('change', function (e) {
+                    const cus = page.querySelector('#stTrackLabelCustom');
+                    cus.style.display = e.target.value === '__custom__' ? 'block' : 'none';
+                    if (e.target.value === '__custom__') cus.focus();
+                });
+
+                page.querySelector('#stProviderPreset').addEventListener('change', function (e) {
+                    if (e.target.value && e.target.value !== 'custom') {
+                        page.querySelector('#stLlmBaseUrl').value = e.target.value;
+                    }
+                });
+
+                page.querySelector('#stSourceLangAddBtn').addEventListener('click', function () {
+                    const code = page.querySelector('#stSourceLangAddSelect').value;
+                    if (code && sourceLangsState.indexOf(code) < 0) {
+                        sourceLangsState.push(code);
+                        renderSettingsChips();
+                    }
+                });
+
+                page.querySelector('#stTmdbLangAddBtn').addEventListener('click', function () {
+                    const code = page.querySelector('#stTmdbLangAddSelect').value;
+                    if (code && tmdbLangsState.indexOf(code) < 0) {
+                        tmdbLangsState.push(code);
+                        renderSettingsChips();
+                    }
+                });
+
+                function addAutoTag() {
+                    const inp = page.querySelector('#stAutoTagInput');
+                    const tag = inp.value.trim();
+                    if (!tag) return;
+                    if (autoTagsState.indexOf(tag) < 0) autoTagsState.push(tag);
+                    inp.value = '';
+                    renderSettingsChips();
+                }
+                page.querySelector('#stAutoTagAddBtn').addEventListener('click', addAutoTag);
+                page.querySelector('#stAutoTagInput').addEventListener('keydown', function (ev) {
+                    if (ev.key === 'Enter') { ev.preventDefault(); addAutoTag(); }
+                });
+
+                page.querySelector('#stFetchModelsBtn').addEventListener('click', async function () {
+                    const fb = page.querySelector('#stLlmTestFeedback');
+                    showFeedback(fb, 'Fetching models from endpoint…', false);
+                    try {
+                        const res = await apiFetch('llm/models', {
+                            method: 'POST',
+                            body: {
+                                baseUrl: page.querySelector('#stLlmBaseUrl').value.trim(),
+                                apiKey: page.querySelector('#stLlmApiKey').value,
+                                timeoutSeconds: 20
+                            }
+                        });
+                        if (res.success && Array.isArray(res.models) && res.models.length > 0) {
+                            fetchedModels = res.models;
+                            const curP2 = readModelSelect(page.querySelector('#stLlmModelSelect'), page.querySelector('#stLlmModelCustom'));
+                            const curP1 = readModelSelect(page.querySelector('#stPass1ModelSelect'), page.querySelector('#stPass1ModelCustom'));
+                            populateModelSelect(page.querySelector('#stLlmModelSelect'), page.querySelector('#stLlmModelCustom'), curP2, null);
+                            populateModelSelect(page.querySelector('#stPass1ModelSelect'), page.querySelector('#stPass1ModelCustom'), curP1, 'Same as Pass 2 (default)');
+                        }
+                        showFeedback(fb, res.message || 'Done.', !res.success);
+                    } catch (err) {
+                        showFeedback(fb, 'Could not fetch models: ' + err.message, true);
+                    }
+                });
+
+                page.querySelector('#stSettingsForm').addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    try { await savePluginConfiguration(); } catch (err) { showGlobalFeedback('Save failed: ' + err.message, true); }
+                });
+
+                page.querySelector('#stSaveProfilesBtn').addEventListener('click', async function () {
+                    try { await savePluginConfiguration(); } catch (err) { showGlobalFeedback('Save failed: ' + err.message, true); }
+                });
+
+                page.querySelector('#stAddProfileBtn').addEventListener('click', function () {
+                    if (!currentConfig) return;
+                    currentConfig.TargetProfiles = collectProfilesFromDom();
+                    const presetKey = page.querySelector('#stAddProfilePreset').value;
+                    const base = PROFILE_PRESETS[presetKey]
+                        ? Object.assign({}, PROFILE_PRESETS[presetKey])
+                        : {
+                            Id: 'custom-' + (currentConfig.TargetProfiles.length + 1),
+                            DisplayName: 'Custom profile',
+                            Enabled: true,
+                            Locale: 'en-US',
+                            Register: 'written-subtitle',
+                            SwapGroup: '',
+                            PostNormalizer: 'none',
+                            NamingPolicy: 'hybrid',
+                            TmdbLanguage: 'en-US',
+                            WikipediaSite: 'enwiki',
+                            WikipediaVariant: '',
+                            StyleNotes: '',
+                            Bilingual: false,
+                            StripSdhCues: true
+                        };
+                    // Ensure unique ID if the preset already exists
+                    const existingIds = new Set(currentConfig.TargetProfiles.map(function (x) { return x.Id; }));
+                    if (existingIds.has(base.Id)) {
+                        let suffix = 2;
+                        while (existingIds.has(base.Id + '-' + suffix)) suffix++;
+                        base.Id = base.Id + '-' + suffix;
+                        base.DisplayName = base.DisplayName + ' (' + suffix + ')';
+                    }
+                    currentConfig.TargetProfiles.push(base);
+                    renderProfiles(currentConfig.TargetProfiles, currentConfig.TargetProfiles.length - 1);
+                });
+
+                page.querySelector('#stAddTermBtn').addEventListener('click', function () {
+                    regionalTermsState.terms = collectRegionalTermsFromDom();
+                    const defaultLoc = (getKnownLocales()[0] || ['zh-HK'])[0];
+                    const repl = {};
+                    repl[defaultLoc] = '';
+                    regionalTermsState.terms.push({ id: '', matches: [], replacements: repl, notes: '' });
+                    renderRegionalTerms();
+                });
+
+                page.querySelector('#stSaveTermsBtn').addEventListener('click', async function () {
+                    try {
+                        regionalTermsState.terms = collectRegionalTermsFromDom().filter(function (t) { return t.matches.length > 0; });
+                        regionalTermsState = await apiFetch('regional-terms', { method: 'PUT', body: regionalTermsState });
+                        renderRegionalTerms();
+                        showGlobalFeedback('Regional term table saved and virtual tracks refreshed.', false);
+                    } catch (err) {
+                        showGlobalFeedback('Save failed: ' + err.message, true);
+                    }
+                });
+
+                page.querySelector('#stTestLlmBtn').addEventListener('click', async function () {
+                    const fb = page.querySelector('#stLlmTestFeedback');
+                    showFeedback(fb, 'Testing connection…', false);
+                    try {
+                        const res = await apiFetch('llm/test', {
+                            method: 'POST',
+                            body: {
+                                baseUrl: page.querySelector('#stLlmBaseUrl').value.trim(),
+                                apiKey: page.querySelector('#stLlmApiKey').value,
+                                model: readModelSelect(page.querySelector('#stLlmModelSelect'), page.querySelector('#stLlmModelCustom')),
+                                timeoutSeconds: 30
+                            }
+                        });
+                        showFeedback(fb, res.message, !res.success);
+                    } catch (err) {
+                        showFeedback(fb, err.message, true);
+                    }
+                });
+
+                page.querySelector('#stResetUsageBtn').addEventListener('click', async function () {
+                    try {
+                        await apiFetch('usage/reset', { method: 'POST' });
+                        showGlobalFeedback('Provider token counter reset.', false);
+                        loadStatus();
+                    } catch (err) {
+                        showGlobalFeedback('Reset failed: ' + err.message, true);
+                    }
+                });
+
+                page.querySelector('#stClearCacheBtn').addEventListener('click', async function () {
+                    try {
+                        const res = await apiFetch('cache/clear', { method: 'POST' });
+                        showGlobalFeedback('Cleared ' + res.cleared + ' materialized cache entries.', false);
+                    } catch (err) {
+                        showGlobalFeedback('Cache clear failed: ' + err.message, true);
+                    }
+                });
+
+                page.querySelector('#stSearchItemsBtn').addEventListener('click', searchLibraryItems);
+                page.querySelector('#stBrowseQuery').addEventListener('keydown', function (ev) {
+                    if (ev.key === 'Enter') { ev.preventDefault(); searchLibraryItems(); }
+                });
+                page.querySelector('#stRefreshJobsBtn').addEventListener('click', function () { loadJobs(); loadStatus(); });
+                page.querySelector('#stClearJobsBtn').addEventListener('click', async function () {
+                    const res = await apiFetch('jobs/clear', { method: 'POST' });
+                    showGlobalFeedback('Cleared ' + res.cleared + ' finished job(s).', false);
+                    loadJobs();
+                    loadStatus();
+                });
+
+                page.querySelector('#stRefreshGlossariesBtn').addEventListener('click', loadGlossaries);
+                page.querySelector('#stGlossarySearch').addEventListener('input', function (e) {
+                    syncVisibleGlossaryEntriesToState();
+                    glossaryFilterQuery = e.target.value.trim();
+                    renderGlossaryEntries();
+                });
+                page.querySelectorAll('#stGlossaryCategoryChips .st-filter-chip').forEach(function (chip) {
+                    chip.addEventListener('click', function () {
+                        syncVisibleGlossaryEntriesToState();
+                        glossaryFilterCat = chip.getAttribute('data-cat');
+                        page.querySelectorAll('#stGlossaryCategoryChips .st-filter-chip').forEach(function (c) {
+                            c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
+                        });
+                        renderGlossaryEntries();
+                    });
+                });
+
+                page.querySelector('#stGlossarySelectVisibleBtn').addEventListener('click', function () {
+                    if (!activeGlossary || !activeGlossary.entries) return;
+                    syncVisibleGlossaryEntriesToState();
+                    activeGlossary.entries.forEach(function (e) {
+                        if (entryMatchesFilter(e)) selectedGlossaryEntries.add(e);
+                    });
+                    renderGlossaryEntries();
+                });
+
+                page.querySelector('#stGlossaryClearSelBtn').addEventListener('click', function () {
+                    selectedGlossaryEntries.clear();
+                    renderGlossaryEntries();
+                });
+
+                page.querySelector('#stGlossaryDeleteSelBtn').addEventListener('click', function () {
+                    if (!activeGlossary || !activeGlossary.entries || selectedGlossaryEntries.size === 0) return;
+                    syncVisibleGlossaryEntriesToState();
+                    const removedCount = selectedGlossaryEntries.size;
+                    activeGlossary.entries = activeGlossary.entries.filter(function (e) { return !selectedGlossaryEntries.has(e); });
+                    selectedGlossaryEntries.clear();
+                    renderGlossaryEntries();
+                    showGlobalFeedback('Removed ' + removedCount + ' selected entity(ies). Tap "Save glossary & re-materialize" to apply.', false);
+                });
+
+                page.querySelector('#stAddGlossaryEntryBtn').addEventListener('click', function () {
+                    if (!activeGlossary) return;
+                    syncVisibleGlossaryEntriesToState();
+                    glossaryFilterCat = 'all';
+                    glossaryFilterQuery = '';
+                    page.querySelector('#stGlossarySearch').value = '';
+                    page.querySelectorAll('#stGlossaryCategoryChips .st-filter-chip').forEach(function (c) {
+                        c.setAttribute('aria-pressed', c.getAttribute('data-cat') === 'all' ? 'true' : 'false');
+                    });
+                    activeGlossary.entries.unshift({ id: '', category: 'char', sourceName: '', aliases: [], forms: [], values: {}, provenance: {}, notes: '' });
+                    renderGlossaryEntries(0);
+                });
+
+                page.querySelector('#stSaveGlossaryBtn').addEventListener('click', async function () {
+                    if (!activeGlossary) return;
+                    try {
+                        syncVisibleGlossaryEntriesToState();
+                        const res = await apiFetch('glossaries/' + encodeURIComponent(activeGlossary.seriesKey), {
+                            method: 'PUT',
+                            body: {
+                                displayTitle: activeGlossary.displayTitle,
+                                toneNotes: page.querySelector('#stGlossaryTone').value.trim(),
+                                entries: activeGlossary.entries
+                            }
+                        });
+                        activeGlossary = res.glossary;
+                        selectedGlossaryEntries.clear();
+                        renderGlossaryEntries();
+                        showGlobalFeedback('Glossary saved. All matching virtual tracks now re-materialize with your edits.', false);
+                    } catch (err) {
+                        showGlobalFeedback('Save failed: ' + err.message, true);
+                    }
+                });
+
+                page.querySelector('#stLoadPreviewBtn').addEventListener('click', function () { loadPreview(true); });
+                page.querySelector('#stPreviewSearch').addEventListener('keydown', function (ev) {
+                    if (ev.key === 'Enter') { ev.preventDefault(); loadPreview(true); }
+                });
+                page.querySelector('#stPreviewPrevBtn').addEventListener('click', function () {
+                    const limit = parseInt(page.querySelector('#stPreviewLimit').value, 10) || 50;
+                    previewOffset = Math.max(0, previewOffset - limit);
+                    loadPreview(false);
+                });
+                page.querySelector('#stPreviewNextBtn').addEventListener('click', function () {
+                    const limit = parseInt(page.querySelector('#stPreviewLimit').value, 10) || 50;
+                    previewOffset += limit;
+                    loadPreview(false);
+                });
+
+                page.querySelector('#stCopyPass1DefaultBtn').addEventListener('click', function () {
+                    page.querySelector('#stPass1Prompt').value = builtInDefaults.pass1SystemPrompt || '';
+                    showGlobalFeedback('Copied built-in Pass 1 prompt into the editor.', false);
+                });
+                page.querySelector('#stResetPass1DefaultBtn').addEventListener('click', function () {
+                    page.querySelector('#stPass1Prompt').value = '';
+                    showGlobalFeedback('Pass 1 prompt cleared (will inherit built-in default on save).', false);
+                });
+                page.querySelector('#stCopyPass2DefaultBtn').addEventListener('click', function () {
+                    page.querySelector('#stPass2Prompt').value = builtInDefaults.pass2SystemPrompt || '';
+                    showGlobalFeedback('Copied built-in Pass 2 prompt into the editor.', false);
+                });
+                page.querySelector('#stResetPass2DefaultBtn').addEventListener('click', function () {
+                    page.querySelector('#stPass2Prompt').value = '';
+                    showGlobalFeedback('Pass 2 prompt cleared (will inherit built-in default on save).', false);
+                });
+
+                async function loadBuiltInDefaults() {
+                    try {
+                        const d = await apiFetch('defaults');
+                        if (d) {
+                            builtInDefaults = Object.assign(builtInDefaults, d);
+                            page.querySelector('#stBuiltInPass1Preview').textContent = builtInDefaults.pass1SystemPrompt || '(none)';
+                            page.querySelector('#stBuiltInPass2Preview').textContent = builtInDefaults.pass2SystemPrompt || '(none)';
+                            if (Array.isArray(d.presets) && d.presets.length > 0) {
+                                d.presets.forEach(function (pr) {
+                                    const pid = pr.Id || pr.id;
+                                    if (!pid) return;
+                                    PROFILE_PRESETS[pid] = {
+                                        Id: pid,
+                                        DisplayName: pr.DisplayName || pr.displayName || pid,
+                                        Enabled: true,
+                                        Locale: pr.Locale || pr.locale || 'en-US',
+                                        Register: pr.Register || pr.register || 'written-subtitle',
+                                        SwapGroup: pr.SwapGroup != null ? pr.SwapGroup : (pr.swapGroup || ''),
+                                        PostNormalizer: pr.PostNormalizer || pr.postNormalizer || 'none',
+                                        NamingPolicy: pr.NamingPolicy || pr.namingPolicy || 'hybrid',
+                                        TmdbLanguage: pr.TmdbLanguage || pr.tmdbLanguage || '',
+                                        WikipediaSite: pr.WikipediaSite || pr.wikipediaSite || '',
+                                        WikipediaVariant: pr.WikipediaVariant || pr.wikipediaVariant || '',
+                                        StyleNotes: pr.StyleNotes || pr.styleNotes || '',
+                                        Bilingual: !!(pr.Bilingual || pr.bilingual),
+                                        StripSdhCues: (pr.StripSdhCues !== false && pr.stripSdhCues !== false)
+                                    };
+                                });
+                            }
+                        }
+                    } catch (_) {
+                    }
+                }
+
+                function syncModalTheme() {
+                    try {
+                        const bg = getComputedStyle(document.body).backgroundColor || '';
+                        const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+                        if (m) {
+                            const lum = (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]);
+                            page.classList.toggle('st-theme-light', lum > 140);
+                        }
+                    } catch (_) {
+                    }
+                }
+
+                async function initPage() {
+                    syncModalTheme();
+                    populateStaticLangDropdowns();
+                    await loadBuiltInDefaults();
+                    try {
+                        if (window.ApiClient) {
+                            currentConfig = await window.ApiClient.getPluginConfiguration(PLUGIN_ID);
+                        } else {
+                            currentConfig = { Enabled: true, TargetProfiles: [] };
+                        }
+                        populateSettings(currentConfig);
+                    } catch (err) {
+                        showGlobalFeedback('Could not load plugin configuration: ' + err.message, true);
+                    }
+                    loadStatus();
+                    const hashMatch = /tab=([a-z]+)/i.exec(window.location.hash || '');
+                    if (hashMatch) switchTab(hashMatch[1].toLowerCase(), false);
+                }
+
+                page.addEventListener('pageshow', initPage);
+                if (!window.ApiClient) {
+                    initPage();
+                }
+            })();
+        </script>
+    </div>
+</body>
+</html>
