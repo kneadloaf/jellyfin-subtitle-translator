@@ -17,16 +17,38 @@ A self-contained **Jellyfin 12.1.x (`.NET 10`)** server plugin for drama-grade, 
   - 3-tier override cascade (`Built-in Default → Global → Per-Profile`) for endpoints, separate Pass 1 / Pass 2 models, per-pass thinking levels (`default`, `off`, `minimal`, `low`, `medium`, `high`, `max`), temperature, context budgets, and system prompts.
   - Active-provider token counter (auto-clears when switching endpoints) and opt-in daily-rotated verbatim LLM debug JSONL logging under Jellyfin's cache directory.
 - **Clean coexistence & phone-first Dashboard UI:**
-  - Uses virtual stream indices `10000+` and ordered MVC filtering (`Order = 100`) to coexist cleanly alongside `jellyfin-opencc`.
+  - Uses contiguous, array-aligned virtual stream indices (`MediaStreams[index] == stream`) and outer ordered MVC filtering (`Order = -100`) for reliable playback across Jellyfin Web, Jellyfin iOS, Swiftfin, and Android TV while coexisting cleanly alongside `jellyfin-opencc`.
   - Managed entirely inside Jellyfin's Dashboard with prefilled selectors, live `/models` discovery, structured glossary/alias/term editors, searchable cue preview, and one-click `.srt` sidecar export.
 
 ## Requirements
 
 - **Jellyfin Server:** `12.1.x` (`.NET 10`)
-- **Build SDK:** `.NET 10 SDK`
 - **LLM endpoint:** Any OpenAI-compatible `/v1/chat/completions` endpoint (cloud API such as Z.ai GLM, OpenAI, OpenRouter, LiteLLM, or local Ollama / LM Studio / llama.cpp / vLLM)
+- **Build SDK (optional):** `.NET 10 SDK` (only needed if building from source)
 
-## Build & test
+## Installation
+
+### Option A: Jellyfin Plugin Repository (recommended, one-click updates)
+
+1. In Jellyfin, open **Dashboard → Plugins → Manage Repositories** (or **Repositories**).
+2. Add a new repository with the URL:
+
+```text
+https://raw.githubusercontent.com/kneadloaf/jellyfin-subtitle-translator/master/manifest.json
+```
+
+3. Open **Catalog**, find **Context-Aware Subtitle Translator**, click **Install**, and restart Jellyfin.
+
+### Option B: Install from GitHub Release ZIP
+
+1. Download the latest `jellyfin-subtitle-translator_<version>.zip` archive from the [GitHub Releases](https://github.com/kneadloaf/jellyfin-subtitle-translator/releases/latest) page.
+2. Create a plugin folder inside your Jellyfin data directory, e.g. `<JellyfinData>/plugins/Context-Aware Subtitle Translator_<version>/`, and extract all three DLLs from the ZIP into it:
+   - `Jellyfin.Plugin.SubtitleTranslator.dll`
+   - `OpenccNetLib.dll`
+   - `ZstdSharp.dll`
+3. Restart Jellyfin and verify **Context-Aware Subtitle Translator** shows as **Active** under **Dashboard → Plugins**.
+
+### Option C: Build from source
 
 ```bash
 dotnet restore Jellyfin.Plugin.SubtitleTranslator.sln
@@ -34,26 +56,7 @@ dotnet build Jellyfin.Plugin.SubtitleTranslator.sln -c Release
 dotnet test Jellyfin.Plugin.SubtitleTranslator.sln -c Release
 ```
 
-## Installation
-
-### Option A: Jellyfin Plugin Repository (one-click updates)
-
-Push a version tag (e.g. `git tag v1.0.12.0 && git push origin v1.0.12.0`) or run the **Release Jellyfin Plugin** GitHub Actions workflow. It builds `Release`, runs unit tests, publishes the zipped DLLs as a GitHub Release, and updates `manifest.json` on `master`.
-
-Then in Jellyfin **Dashboard → Plugins → Repositories**, add:
-
-```text
-https://raw.githubusercontent.com/kneadloaf/jellyfin-subtitle-translator/master/manifest.json
-```
-
-### Option B: Manual build & copy
-
-1. Build in `Release` mode (see above). The plugin outputs are in `src/Jellyfin.Plugin.SubtitleTranslator/bin/Release/net10.0/`.
-2. Copy the three plugin artifacts into a new folder under your Jellyfin plugins directory (e.g. `<JellyfinData>/plugins/Context-Aware Subtitle Translator_1.0.12.0/`):
-   - `Jellyfin.Plugin.SubtitleTranslator.dll`
-   - `OpenccNetLib.dll`
-   - `ZstdSharp.dll`
-3. Restart Jellyfin and verify **Context-Aware Subtitle Translator** shows as **Active** under **Dashboard → Plugins**.
+Copy `Jellyfin.Plugin.SubtitleTranslator.dll`, `OpenccNetLib.dll`, and `ZstdSharp.dll` from `src/Jellyfin.Plugin.SubtitleTranslator/bin/Release/net10.0/` into `<JellyfinData>/plugins/Context-Aware Subtitle Translator_<version>/` and restart Jellyfin.
 
 ## Quick start
 
